@@ -19,7 +19,7 @@ test('how and where it is written never ends up on the slide', () => {
     ['write Waves in the middle in big red letters', 'board Waves red large center'], ['γράψε με μεγάλα κόκκινα γράμματα Διαγώνισμα αύριο', 'board Διαγώνισμα αύριο red large'],
     ['write in red Attention', 'board Attention red'], ['γράψε κύματα με κεφαλαία', 'board ΚΥΜΑΤΑ'], ['write exercise 3 bottom left', 'board Exercise 3 bottom-left'],
     ['γράψε τον τίτλο Κύματα πάνω στο κέντρο', 'board Κύματα top'], ['γράψε στην πάνω δεξιά γωνία Κύματα', 'board Κύματα top-right'], ['γράψε τώρα τον τίτλο Κύματα', 'board Κύματα'], ['γράψε ξανά Κύματα', 'board Κύματα'],
-    ['βάλε τη λέξη Κύματα στη μέση', 'board Κύματα center'], ['put a title that says Waves', 'board Waves'], ['γράψε κύματα για να το δουν όλοι', 'board Κύματα'],
+    ['βάλε τη λέξη Κύματα στη μέση', 'board Κύματα center'], ['put a title that says Waves', 'board Waves large top'], ['γράψε κύματα για να το δουν όλοι', 'board Κύματα'],
   ]) assert.equal(told(said), want, said);
 });
 
@@ -96,7 +96,7 @@ test('a note, a shape or a word next to a named item', () => {
   for (const [said, want] of [
     ['σχεδίασε έναν κύκλο δίπλα στο τρίγωνο', 'shape ellipse TRI beside'], ['βάλε ένα κόκκινο βέλος κάτω από τον κύκλο', 'shape arrow red CIR under'], ['put a yellow sticky note that says homework next to the circle', 'sticky Homework amber CIR beside'],
     ['γράψε τη λέξη Ακτίνα δίπλα στον κύκλο', 'board Ακτίνα CIR beside'],
-    ['βάλε ένα αυτοκόλλητο που λέει το σχολείο είναι δίπλα στο πάρκο', 'AI'], ['βάλε ένα αυτοκόλλητο που λέει συνάντηση δίπλα στο σχολείο', 'AI'], ['βάλε μια γραμμή κάτω από τον τίτλο', 'AI'], ['draw an arrow from the triangle to the circle', 'AI'],
+    ['βάλε ένα αυτοκόλλητο που λέει το σχολείο είναι δίπλα στο πάρκο', 'AI'], ['βάλε ένα αυτοκόλλητο που λέει συνάντηση δίπλα στο σχολείο', 'AI'], ['βάλε μια γραμμή κάτω από τον τίτλο', 'AI'], ['draw an arrow from the triangle to the circle', 'connect_elements'],
   ]) assert.equal(around(said, 'items'), want, said);
 });
 

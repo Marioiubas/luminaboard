@@ -2690,6 +2690,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     const center = viewCenter(canvasHandleRef.current?.getViewRect());
     /** Where a new item goes: near the named part of the slide, else near the middle. Never over something when there is room. */
+    // «Γράψε αριστερά Υπέρ και δεξιά Κατά»: two headings, at the top of their halves, with room for a title above and for what goes under each.
+    const heads = planStepsRef.current.filter((s) => s.kind === 'write_on_board');
+    const asHeading = heads.length === 2 && planStepsRef.current.length === 2 && heads.includes(a) && heads.map((s) => s.position).sort().join() === 'left,right' && heads.every((s) => (s.text ?? '').length < 30);
+    const region = (w: number, h: number) => (asHeading ? { x: a.position === 'left' ? 120 : BOARD_WIDTH / 2 + 80, y: 120 } : regionPoint(a.position!, w, h));
     const placeAt = (w: number, h: number) => {
       const goal = a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 };
       return findOpenSpot(onSlide(), w, h, goal, true) ?? findOpenArea(onSlide(), w, h, goal);
@@ -2761,8 +2765,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       // Said for the same part of the slide: under what was written there, in line with it.
       const there = wroteAtRef.current;
       if (there && there.pageId === here && there.position === a.position && onSlide().some((el) => there.ids.has(el.id))) return nextLineSpot(onSlide(), w, h, (el) => there.ids.has(el.id));
-      const column = columnSize(planStepsRef.current, a.position);
-      return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h), true)) || findOpenSpot(onSlide(), w, h, regionPoint(a.position, w, h), true);
+      const column = asHeading ? null : columnSize(planStepsRef.current, a.position);
+      return (column && findOpenSpot(onSlide(), column.w, column.h, regionPoint(a.position, column.w, column.h), true)) || findOpenSpot(onSlide(), w, h, region(w, h), true);
     };
     /** The rows of this plan, when it started on an empty slide. */
     const inRows = (): Rows | null => {

@@ -39,6 +39,7 @@ import { cardRule, cardsHere, notOnSlide, placeOfIt } from './cardRule';
 import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
 import { asksForSquare, shapeRule } from './shapeRule';
+import { byItsWords, connectRule, markIt, titleSaid } from './byItsWords';
 import { copiesIt, namedItem } from './itemRule';
 import { howWritten, madeSo, severalOf, withHow } from './howWritten';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
@@ -663,7 +664,7 @@ export function onNewSlide(text: string, room: RoomState): { slide: VoiceAction;
 /** What needs nothing that is already on the slide, and nothing from the request before it. */
 const ON_ITS_OWN = new Set<VoiceAction['kind']>(['new_slide', 'draw_diagram', 'start_timer', 'go_to_slide', 'set_background', 'open_tool', 'organise', 'write_on_board', 'write_formula', 'split_board', 'instrument', 'add_shape', 'add_sticky']);
 /** With the item found by its name, or by «το» right after a step on it: «κάνε το γράφημα πιο μικρό και πήγαινέ το αριστερά». */
-const ON_ITEM = new Set<VoiceAction['kind']>(['edit_element', 'move_element', 'delete_element', 'copy_element']);
+const ON_ITEM = new Set<VoiceAction['kind']>(['edit_element', 'move_element', 'delete_element', 'copy_element', 'highlight_element']);
 /**
  * Several requests in one sentence, each of which the app understands by itself: done in their order, at once, without the AI
  * (which once opened an experiment for «νέα διαφάνεια με τίτλο Εποχές και σχεδίασε τις εποχές»). One it does not know → all to the AI.
@@ -678,10 +679,26 @@ export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceA
   const verb = /^(?:γράψε|γραψε|write)(?: (?:μου|μας|me|us))? /iu.exec(text)?.[0];
   for (const m of verb ? text.matchAll(/\s*,\s*(?:(?:και|and)\s+)?|\s+(?:και|κι|and)\s+/gu) : []) {
     const two = [text.slice(0, m.index), `${verb}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action ?? headingAt(s));
-    if (two.every((s) => s && /^write_(?:on_board|formula)$/.test(s.kind)) && ((two[0]!.position && two[1]!.position) || (two[0]!.color && two[1]!.color))) return two as VoiceAction[];
+    if (two.every((s) => s && /^write_(?:on_board|formula)$/.test(s.kind)) && ((two[0]!.position && two[1]!.position) || (two[0]!.color && two[1]!.color) || (two[0]!.near && two[1]!.near && two[0]!.near !== two[1]!.near))) return two as VoiceAction[];
+  }
+  // «Κάνε όλα τα κείμενα μπλε», "make all the text bigger".
+  const every = /^((?:κάνε|κανε|βάψε|βαψε|make|colou?r|paint|turn) )(?:όλα τα κείμενα|ολα τα κειμενα|όλα τα γράμματα|ολα τα γραμματα|all (?:of )?the (?:texts?|words|writing|letters)) (\S+(?: \S+)?)$/iu.exec(text);
+  const texts = every ? (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e) => e.kind === 'text' && !e.boxColor) : [];
+  if (every && texts.length && texts.length <= 10) {
+    const all = texts.map((e) => restyleIt(`${every[1]}${/[α-ω]/i.test(every[1]) ? 'το' : 'it'} ${every[2]}`, room, { touchedId: e.id }));
+    if (all.every((s) => s?.kind === 'edit_element')) return all as VoiceAction[];
+  }
+  // «Κάνε το Υπέρ πράσινο και το Κατά κόκκινο», «σβήσε το γράφημα και τον τίτλο»: the same done to two items.
+  const same = /^(?:κάν(?:ε)|κανε|βάψε|βαψε|σβήσε|σβησε|διάγραψε|διαγραψε|βγάλε|βγαλε|κύκλωσε|κυκλωσε|υπογράμμισε|υπογραμμισε|μεγάλωσε|μεγαλωσε|μίκρυνε|μικρυνε|αντίγραψε|αντιγραψε|make|colou?r|paint|delete|remove|erase|circle|underline|highlight|enlarge|shrink|copy)(?: (?:μου|μας))? /iu.exec(text)?.[0];
+  for (const m of same ? text.matchAll(/\s*,\s*(?:(?:και|and)\s+)?|\s+(?:και|κι|and)\s+/gu) : []) {
+    const two = [text.slice(0, m.index), `${same}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action);
+    if (two.every((s) => s?.elementId && /^(?:edit|delete|highlight|copy)_element$/.test(s.kind)) && two[0]!.kind === two[1]!.kind && two[0]!.elementId !== two[1]!.elementId) return two as VoiceAction[];
+    // «Κάνε το Υπέρ μεγάλο και κόκκινο»: one item, both at once.
+    const it = two[0]?.kind === 'edit_element' && /^(?:κάνε|κανε|make) /iu.test(same!) ? restyleIt(`${same}${/[α-ω]/i.test(same!) ? 'το' : 'it'} ${text.slice(m.index + m[0].length)}`, room, { touchedId: two[0].elementId }) : null;
+    if (it?.kind === 'edit_element') return [{ ...two[0]!, ...it }];
   }
   const alone = (said: string, r: RoomState, before?: VoiceAction): VoiceAction | null => {
-    const it = before && (before.kind === 'edit_element' || before.kind === 'move_element') ? { touchedId: before.elementId } : {}, a = instantAction(said, r, it).action;
+    const it = before && (before.kind === 'edit_element' || before.kind === 'move_element' || before.kind === 'highlight_element') ? { touchedId: before.elementId } : {}, a = instantAction(said, r, it).action;
     return a && (ON_ITEM.has(a.kind) ? a.elementId : ON_ITS_OWN.has(a.kind) && !a.elementId && !a.target) ? a : null;
   };
   const own = forNewSlide(text);
@@ -1065,6 +1082,8 @@ function theWord(words: string, room: RoomState): VoiceAction | null {
 
 /** «… ένα αυτοκόλλητο που λέει Περίοδος δίπλα στο πείραμα», «σχεδίασε έναν κύκλο δίπλα στο τρίγωνο»: a note or a shape, and what it goes next to. */
 function besideThat(text: string, room: RoomState): VoiceAction | null {
+  // «Βάλε ένα αυτοκόλλητο δίπλα στο Υπέρ που λέει προσοχή»: the place last.
+  text = text.replace(/^(.*?(?:αυτοκόλλητο|αυτοκολλητο|sticky(?: note)?|note)) ((?:δίπλα|διπλα|κάτω|κατω|πάνω|πανω|next to|beside|under|below|above) .+?) ((?:που λέει|που λεει|that says|saying) .+)$/iu, '$1 $3 $2');
   const note = noteBeside(text), word = note && theWord(note.text!, room);
   if (note) return word && word.text !== note.text && word.text!.split(/\s+/).length <= 3 ? { ...note, text: word.text, ...(word.near ? { near: word.near, side: word.side } : {}) } : null;
   const verb = /^(?:σχεδίασε|σχεδιασε|ζωγράφισε|ζωγραφισε|βάλε|βαλε|φτιάξε|φτιαξε|draw|sketch|put|add|make)(?: (?:μου|μας|me|us))? /iu.exec(text)?.[0], item = verb ? besideItem(`${/[α-ω]/i.test(verb) ? 'γράψε' : 'write'} ${text.slice(verb.length)}`, room) : null;
@@ -1099,6 +1118,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
     const sent = asksForMore(text) ? null : placeRule(text, room, { ids: pointed.selectedIds?.length ? pointed.selectedIds : pointed.touchedId ? [pointed.touchedId] : [], lab: pointed.touchedId });
     return { action: sent?.kind === 'move_to_slide' ? sent : null };
   }
+  const titled = asksForMore(text) ? null : titleSaid(text, room);
+  if (titled) return { action: titled };
   // «Γράψε Κύματα στον πίνακα με κόκκινο»: how it is written, apart from what.
   const how = asksForMore(text) ? null : howWritten(text);
   if (how && (!pointed.lab || !how.plain || how.color || how.size || how.capitals || how.literal)) return { action: how.plain ? withHow(how.literal ? theWord(how.plain, room) : instantAction(how.plain, room, pointed).action, how) : null };
@@ -1156,7 +1177,11 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   const position = asksForMore(text) ? null : placeOfIt(text), it = position && (pointedElement(room, pointed) ?? pointedCard(room, pointed));
   if (it && position) return { action: { kind: 'move_element', elementId: it.id, position } };
   // «Σβήσε το γράφημα», "make the triangle bigger": the one item of that name, then as for "it".
-  const item = asksForMore(text) ? null : namedItem(text, room);
+  const link = asksForMore(text) ? null : connectRule(text, room) ?? markIt(text, pointedElement(room, pointed));
+  if (link) return { action: link };
+  const byWords = asksForMore(text) ? null : byItsWords(text, room);
+  if (byWords && 'action' in byWords) return byWords;
+  const item = byWords?.item ?? (asksForMore(text) ? null : namedItem(text, room));
   if (item) {
     const it = { touchedId: item.id ?? room.pages.find((p) => p.id === room.currentPageId)?.elements.at(-1)?.id };
     const position = placeOfIt(item.said);

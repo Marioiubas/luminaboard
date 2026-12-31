@@ -67,7 +67,15 @@ export function overWhich(heard: string, elements: BoardElement[], touchedId?: s
 
 /** Right under an item. Low on the board it keeps clear of the live panel, which stands at the left. */
 export function underSpot(elements: BoardElement[], over: BoardElement, w: number, h: number): Point | null {
-  const b = getElementBounds(over);
+  let b = getElementBounds(over);
+  // Under a heading: under what was written below it so far, each line where the one before it begins.
+  if (over.kind === 'text' || over.kind === 'math') {
+    for (let more = true; more; ) {
+      const next = elements.find((el) => (el.kind === 'text' || el.kind === 'math') && el.id !== over.id && ((n) => Math.abs(n.x - b.x) < 24 && n.y >= b.y + b.h - 4 && n.y < b.y + b.h + 34)(getElementBounds(el)));
+      more = Boolean(next);
+      if (next) { const n = getElementBounds(next); b = { ...n, x: b.x }; }
+    }
+  }
   const y = b.y + b.h + 14;
   const x = over.kind === 'text' || over.kind === 'math' ? b.x : b.x + (b.w - w) / 2;
   if (y + h > 780 && w > BOARD_WIDTH - 24 - PANEL_RIGHT) return null;
