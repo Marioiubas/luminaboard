@@ -1,5 +1,6 @@
 import type { VoiceAction } from '../../shared/types';
 import { foldGreek } from './voiceRulesEl';
+import { saidInSigns } from './saidInSigns';
 
 /**
  * «Γράψε Προσοχή μέσα σε πλαίσιο», "write pi to ten decimals", «… είναι κενό»: some of these words say how, not what. Copied
@@ -84,6 +85,8 @@ export function notWords(text: string): VoiceAction | 'ai' | null {
   // «Άσκηση 1 και άφησε χώρο για τη λύση»: only the heading is written; the rest of the slide is the room.
   const room = /^(?:(?:ασκηση|ερωτηση|θεμα|προβλημα|exercise|question|problem|task) \S{1,4}|(?:λυση|απαντηση|solution|answer))(?=(?: και| and|,) (?:αφησε|ασε|leave) )/u.exec(w);
   if (room && MEANT.test(w)) return { kind: 'write_on_board', text: what.charAt(0).toUpperCase() + what.slice(1, room[0].length) };
+  const signs = saidInSigns(what, w);
+  if (signs) return signs;
   if (SYMBOLS.test(w) || SIGNS.test(w) || MEANT.test(w) || (OTHER_TONGUE.test(w) && !/^(?:μεταφραση|translation|ασκησ|exercise)/.test(w))) return 'ai';
   // «Πρόσθεσε στο τέλος και θερμότητα»: more words for a text that is there.
   if (/^(?:στο τελοσ|στην αρχη) |[^ ] (?:at the (?:very )?end|at the beginning)$/.test(w) && w.split(' ').length <= 7) return 'ai';

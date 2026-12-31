@@ -44,7 +44,7 @@ test('a list said in one breath is written as a list', () => all([
 
 test('Roman numerals, other languages, signs said in words', () => all([
   ['γράψε το 15 σε λατινικούς αριθμούς', 'write_on_board 15 = XV'], ['write 1944 in roman numerals', 'write_on_board 1944 = MCMXLIV'], ['γράψε τη λέξη ενέργεια στα αγγλικά', 'AI'],
-  ['write AB is parallel to CD', 'AI'], ['γράψε x μεγαλύτερο ή ίσο του 3', 'AI'], ['γράψε το διάνυσμα α', 'AI'], ['write x tends to infinity', 'AI'], ['γράψε το Α είναι υποσύνολο του Β', 'AI'],
+  ['write AB is parallel to CD', 'write_formula AB \\parallel CD'], ['γράψε x μεγαλύτερο ή ίσο του 3', 'write_formula x \\ge 3'], ['γράψε το διάνυσμα α', 'write_formula \\vec{α}'], ['write x tends to infinity', 'AI'], ['γράψε το Α είναι υποσύνολο του Β', 'write_formula Α \\subseteq Β'],
   ['γράψε διάνυσμα θέσης', 'write_on_board Διάνυσμα θέσης'],
 ]));
 

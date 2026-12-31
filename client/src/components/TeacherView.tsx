@@ -5319,7 +5319,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   <input
                     type="number"
                     min={1}
-                    max={60}
+                    max={180}
                     value={customTimerMins}
                     onChange={(e) => setCustomTimerMins(e.target.value)}
                     aria-label={tr('Custom timer minutes')}
@@ -5329,7 +5329,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const mins = Math.max(1, Math.min(60, Number(customTimerMins) || 5));
+                      const mins = Math.max(1, Math.min(180, Math.round(Number(customTimerMins)) || 5));
                       send({
                         type: 'timer:set',
                         label: tr('{mins}m Focus Timer', { mins }),
