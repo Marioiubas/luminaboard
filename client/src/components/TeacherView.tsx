@@ -74,7 +74,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, withItsWords, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, withItsWords, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, underWays, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2692,7 +2692,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     /** Where a new item goes: near the named part of the slide, else near the middle. Never over something when there is room. */
     // «Γράψε αριστερά Υπέρ και δεξιά Κατά»: two headings, at the top of their halves, with room for a title above and for what goes under each.
     const heads = planStepsRef.current.filter((s) => s.kind === 'write_on_board');
-    const asHeading = heads.length === 2 && planStepsRef.current.length === 2 && heads.includes(a) && heads.map((s) => s.position).sort().join() === 'left,right' && heads.every((s) => (s.text ?? '').length < 30);
+    const asHeading = heads.length === 2 && planStepsRef.current.every((s) => s === heads[0] || s === heads[1] || s.kind === 'new_slide') && heads.includes(a) && heads.map((s) => s.position).sort().join() === 'left,right' && heads.every((s) => (s.text ?? '').split('\n')[0].length < 40);
     const region = (w: number, h: number) => (asHeading ? { x: a.position === 'left' ? 120 : BOARD_WIDTH / 2 + 80, y: 120 } : regionPoint(a.position!, w, h));
     const placeAt = (w: number, h: number) => {
       const goal = a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 };
@@ -3007,6 +3007,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         // Beside an item: lines as long as the room at its side, before anything goes elsewhere.
         const item = a.near && a.side === 'beside' ? onSlide().find((el) => el.id === a.near) : undefined;
         if (item) ways.splice(1, 0, ...sideWays(item, text, a.size));
+        const heading = a.near && a.side === 'under' ? onSlide().find((el) => el.id === a.near) : undefined;
+        if (heading) ways.unshift(...underWays(onSlide(), heading, text, a.size));
+        // Two lists side by side: each keeps to its half, in letters of one size.
+        if (asHeading && text.includes('\n')) ways.unshift(writtenSize(text, a.size, 44, a.size ? undefined : 26));
         // A list alone on its slide is read from the last desk.
         if (!a.size && !a.position && ways[0].lines.length > 4 && ways[0].lines.length < 11 && onSlide().length < 2) ways.unshift(writtenSize(text, undefined, 46, 32));
         // Beside a card, lines that leave it its width.

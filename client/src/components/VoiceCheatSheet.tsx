@@ -133,6 +133,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, start a scoreboard for three teams'), does: t('The whole class sees it. Then “give 2 points to team A”, “a point for every team”, “add a team”, “who is winning?”, “close the scoreboard”'), tryable: true },
       { say: t('Lumina, how many days until Easter?'), does: t('Also “how many weeks until 30 May?”, “what day is 25 March?”'), tryable: true },
       { say: t('Lumina, start a five minute timer'), does: t('Class timer. Also “two more minutes”, “how much time is left?”, “stop the timer”'), tryable: true },
+      { say: t('Lumina, who is here?'), does: t('Also “who is lost?”, “how many students are here?”, “what time is it?”'), tryable: true },
       { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
       { say: t('Lumina, cover the sticky notes'), does: t('Then mix them up and say “show the next one”: a quick quiz. Also “how many sticky notes are there”') },
       { say: t('Lumina, mix up the sticky notes'), does: t('Or “tidy up”, “make them green”, “pick one at random”, “turn them into a list”, “delete them all”') },

@@ -207,6 +207,15 @@ export function writtenSize(text: string, size: VoiceAction['size'], long = 46, 
   return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map(seenLength)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
 }
 
+/** Under a heading: lines that end before the edge of the board and before the next column, so the text can begin where the heading does. */
+export function underWays(elements: BoardElement[], over: BoardElement, text: string, size: VoiceAction['size']): Array<ReturnType<typeof writtenSize>> {
+  if (over.kind !== 'text' && over.kind !== 'math') return [];
+  const b = getElementBounds(over);
+  const next = elements.filter((e) => e.id !== over.id && (e.kind === 'text' || e.kind === 'math')).map(getElementBounds).filter((n) => n.x > b.x + b.w && n.y + n.h > b.y);
+  const room = Math.min(BOARD_WIDTH - 8, ...next.map((n) => n.x)) - 16 - b.x;
+  return writtenSize(text, size).w <= room ? [] : [30, 26, 24].map((px) => ({ px, long: Math.floor((room - 24) / (px * 0.56)) })).filter((s) => s.long >= 16).map((s) => writtenSize(text, size, Math.min(46, s.long), size === 'large' ? undefined : s.px));
+}
+
 /** A formula and what it says, several times over: where each stands. */
 export interface Rows { formulas: Map<VoiceAction, Point & { fontSize?: number }>; words: Map<VoiceAction, { at: Point; lines: string[]; fontSize: number }> }
 /**

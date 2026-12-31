@@ -97,8 +97,8 @@ export function writtenBesideItem(steps: VoiceAction[], said: string, room: Room
   // «Πρόσθεσε … κάτω από το Υπέρ» was planned as writing.
   const place = besideItem(said.replace(/^(?:πρόσθεσε|προσθεσε|βάλε|βαλε|add|put)(?= )/iu, (v) => (/[α-ω]/i.test(v) ? 'γράψε' : 'write')), room);
   if (!place?.near) return steps;
-  // A formula and what it says: both at the side of the item, one under the other.
-  if (writes.length > 1) return writes.length > 4 || place.doubt || place.side !== 'beside' || steps.some((s) => /^(?:draw_|visualise|open_|make_|add_|new_)/.test(s.kind)) ? steps : steps.map((s) => (writes.includes(s) ? { ...s, position: undefined, near: place.near, side: place.side } : s));
+  // A formula and what it says, two examples under a heading: all there, one under the other.
+  if (writes.length > 1) return writes.length > 4 || place.doubt || place.side === 'over' || steps.some((s) => /^(?:draw_|visualise|open_|make_|add_|new_)/.test(s.kind)) ? steps : steps.map((s) => (writes.includes(s) ? { ...s, position: undefined, near: place.near, side: place.side } : s));
   const own = writes[0].text ? besideItem(`write ${writes[0].text}`, room) : null;
   if (own && place.doubt) return steps;
   const placed: VoiceAction = { ...writes[0], ...(own ? { text: own.plain.slice('write '.length) } : {}), position: undefined, near: place.near, side: place.side };

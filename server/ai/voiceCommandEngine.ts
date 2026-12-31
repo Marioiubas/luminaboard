@@ -42,6 +42,7 @@ import { asksForSquare, shapeRule } from './shapeRule';
 import { byItsWords, markIt, titleSaid } from './byItsWords';
 import { connectRule, keepOnly, moveRule, numberLines, showIt, signBeside, unmark, upperCase } from './moveRule';
 import { copiesIt, namedItem } from './itemRule';
+import { notWords, twoLists } from './notWords';
 import { howWritten, madeSo, severalOf, withHow } from './howWritten';
 import { buildVoiceContext, closestName, resolveVoiceStep } from './voiceContext';
 import { runConfiguredJsonAI } from './providerRunner';
@@ -222,7 +223,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
     if (n && n >= 1) return { kind: 'go_to_slide', slideNumber: Math.round(n) };
   }
 
-  if (/^(add|make|create|give me|insert) (a|another|one more) (slide|page)$/.test(t)) return { kind: 'new_slide' };
+  if (/^(add|make|create|give me|insert) (a|another|one more) (slide|page)$|^(?:go|move|switch|take us|jump) (?:on )?to (?:a|the|another) (?:new|blank|clean|empty) (?:slide|page)$/.test(t)) return { kind: 'new_slide' };
   const newSlide = t.match(/^(make |add |create |give me |start )?(a )?(new|blank|fresh|empty) (slide|page)( called (.+)| titled (.+)| for (.+)| about (.+))?$/);
   if (newSlide) {
     if (SLIDE_WHERE.test(t)) return null;
@@ -930,6 +931,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const subject = req.room.subject;
   steps = titleOpenSlide(tidySteps(steps, req.text), req.room.pages).map((s) => stepWithoutPlace(s, req.room));
   steps = writtenBesideItem(steps, req.text, req.room);
+  steps = twoLists(steps, !req.room.pages.find((p) => p.id === req.room.currentPageId)?.elements.length && !(req.room.pinnedWidgets ?? []).length);
   if (asksForSquare(req.text)) steps = steps.map((s) => (s.kind === 'add_shape' && s.shape === 'rect' ? { ...s, equal: true } : s));
   // «Βάλε τη γωνία 40 και ξεκίνα το» planned as pause, set, start: an experiment that stands still is not paused first.
   if (steps.length > 1 && req.lab?.playing === false) steps = steps.filter((s, i) => !(s.kind === 'run_experiment' && s.act === 'pause' && steps.slice(0, i).every((x) => x.kind !== 'run_experiment') && steps.length > i + 1));
@@ -1125,6 +1127,8 @@ export function instantAction(text: string, room: RoomState, pointed: Pointed = 
   if (signed) return { action: signed };
   const titled = asksForMore(text) ? null : titleSaid(text, room);
   if (titled) return { action: titled };
+  const other = asksForMore(text) ? null : notWords(text);
+  if (other) return { action: other === 'ai' ? null : other };
   // «Γράψε Κύματα στον πίνακα με κόκκινο»: how it is written, apart from what.
   const how = asksForMore(text) ? null : howWritten(text);
   if (how && (!pointed.lab || !how.plain || how.color || how.size || how.capitals || how.literal)) return { action: how.plain ? withHow(how.literal ? theWord(how.plain, room) : instantAction(how.plain, room, pointed).action, how) : null };

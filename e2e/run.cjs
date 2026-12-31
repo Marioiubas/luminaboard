@@ -74,6 +74,7 @@ const SCRIPTS = {
   'next-to': { seconds: 20, own: true },
   'by-words': { seconds: 20, own: true },
   moving: { seconds: 20, own: true },
+  'two-sides': { seconds: 20, own: true },
   cards: { seconds: 40, own: true },
   'text-lines': { seconds: 20, own: true },
   'line-moves': { seconds: 25, own: true },
