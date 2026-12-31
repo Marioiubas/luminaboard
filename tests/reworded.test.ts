@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { BoardElement, RoomState, TextElement } from '../shared/types';
+import type { BoardElement, RoomState, TextElement, VoiceAction } from '../shared/types';
+import { runWithAIContext } from '../server/aiContext';
+import { listNote } from '../server/ai/listPoint';
+import { similarExercise } from '../server/ai/voiceToolEngines';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { retextElement } from '../client/src/utils/voiceBoardOps';
 import { underSpot, underWays } from '../client/src/utils/voiceBoard';
@@ -52,6 +55,42 @@ test('«εξήγησε τη δεύτερη» is a short text, not a page of note
   const notes = [{ kind: 'write_notes', text: 'Alliances' }] as never;
   for (const said of ['explain the second one', 'εξήγησε τη δεύτερη', 'Εξήγησέ μας την πρώτη αιτία', 'explain the 3rd point']) assert.equal(onePointExplained(notes, said)[0].length, 'aside', said);
   for (const said of ['explain the second world war', 'εξήγησε τον δεύτερο νόμο του Νεύτωνα', 'write notes about the second one']) assert.equal(onePointExplained(notes, said)[0].length, undefined, said);
+});
+
+const roomWith = (elements: BoardElement[]) => ({ currentPageId: 'p1', pages: [{ id: 'p1', title: '', elements }] }) as unknown as RoomState;
+
+test('the AI is told which point of which list is meant', () => {
+  const room = roomWith([textAt('a', 394, 84, 'Τρεις αιτίες του πολέμου:\n• Ο ιμπεριαλισμός\n• Το σύστημα των συμμαχιών: η Τριπλή Συνεννόηση\nκαι η Τριπλή Συμμαχία\n• Ο εθνικισμός'), textAt('b', 394, 500, 'Μια πρόταση.')]);
+  const ctx = { elementRefs: new Map([['#1', 'a'], ['#2', 'b']]) };
+  const note = (said: string) => listNote(said, room, ctx);
+  for (const said of ['πρόσθεσε και μια τέταρτη', 'πρόσθεσε άλλη μία', 'add a fourth one', 'add one more', 'βάλε ακόμα μία αιτία', 'add another reason']) assert.match(note(said), /one more point in the list #1/, said);
+  for (const said of ['εξήγησε τη δεύτερη', 'explain the second one', 'άλλαξε τη δεύτερη αιτία σε οικονομική κρίση']) assert.match(note(said), /point 2 of the list #1.*Τριπλή Συνεννόηση και η Τριπλή Συμμαχία"/, said);
+  assert.match(note('explain the last one'), /point 3 .*εθνικισμός/);
+  for (const said of ['γράψε τον δεύτερο νόμο του Νεύτωνα', 'add a slide', 'write the first law', 'πρόσθεσε μια διαφάνεια', 'add another slide', 'πήγαινε στην πρώτη διαφάνεια']) assert.equal(note(said), '', said);
+  assert.equal(listNote('add a fourth one', roomWith([textAt('b', 394, 500, 'Μια πρόταση.')]), ctx), '');
+});
+
+test('the exercise with other numbers: in words, with its answer for the teacher, never the same one', async () => {
+  const was = { kind: 'similar_exercise', text: 'Ένα σώμα κινείται από τη θέση x₁ = 2 m στη θέση x₂ = 10 m. Να υπολογίσετε τη μετατόπισή του.' } as VoiceAction;
+  const same = '\\begin{aligned} \\text{Ένα σώμα κινείται στην ευθεία από τη θέση } x_1 &= 2\\,\\text{m} \\\\ \\text{στη θέση } x_2 &= 10\\,\\text{m}. \\\\ \\text{Να υπολογίσετε τη μετατόπισή του } \\Delta x. \\end{aligned}';
+  let asked: string[] = [];
+  const reply = (...raws: object[]) => { asked = []; setJsonAIForTests(async (p) => { asked.push(p.userPrompt); return { raw: raws[Math.min(asked.length, raws.length) - 1] as Record<string, unknown>, providerUsed: 'test' }; }); };
+  try {
+    reply({ text: '', latex: same, label: 'Άσκηση', answer: '8 m', reply: '' }, { text: 'Ένα σώμα κινείται από τη θέση $x_1 = 3$ m στη θέση $x_2 = 15$ m. Να βρείτε τη μετατόπισή του.', latex: '', label: 'Άσκηση', answer: 'Δx = 12 m', reply: '' });
+    const made = await runWithAIContext({ language: 'el' } as never, () => similarExercise(was));
+    assert.equal(asked.length, 2);
+    assert.match(asked[1], /very same numbers/);
+    assert.deepEqual([made.kind, made.teacherNote], ['write_on_board', 'Δx = 12 m']);
+    assert.match(made.text!, /^Άσκηση: Ένα σώμα/);
+    reply({ text: '', latex: same, label: 'Άσκηση', answer: '8 m', reply: '' });
+    assert.equal((await similarExercise(was)).kind, 'none');
+    // Sentences set as a formula become sentences.
+    reply({ text: '', latex: same.replace('10', '14'), label: 'Άσκηση', answer: '12 m', reply: '' });
+    const words = await runWithAIContext({ language: 'el' } as never, () => similarExercise(was));
+    assert.equal(words.kind, 'write_on_board');
+    assert.doesNotMatch(words.text!, /aligned|&|\\\\/);
+    assert.match(words.text!, /^Άσκηση: Ένα σώμα κινείται στην ευθεία από τη θέση \$x_1/);
+  } finally { setJsonAIForTests(null); }
 });
 
 test('a sticky note keeps its width', () => {

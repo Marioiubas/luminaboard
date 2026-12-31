@@ -77,6 +77,7 @@ import { learningFor, runVoiceLookups, type VoiceQuizData } from './voiceLookups
 import { calculate, convertUnitsStep, giveHint, lessonSummary, makeGroups, makeTable, pickStudents, similarExercise, solveSteps, studyFunction } from './voiceToolEngines';
 import { removeStudentNames } from '../schoolMemory';
 import type { VoiceBoardContext } from './voiceContext';
+import { listNote } from './listPoint';
 
 /**
  * Turns what the teacher said after "Lumina, ..." into board actions.
@@ -858,7 +859,8 @@ export function methodNotGiven(steps: VoiceAction[], said: string): VoiceAction[
   if (at < 0) return steps;
   const LAW = /^(?:\\[a-zA-Z]+|[\p{L}])(?:_(?:\{[^{}]*\}|[\p{L}\d]))?=[^=]+=?$/u;
   const law = (latex: string) => {
-    const bare = latex.replace(/\\(?:,|;|!|quad|displaystyle|left|right|cdot|times|Delta\s*[a-zA-Z]?)|\s/g, '').replace(/\\[td]?frac(?:\{1\}\{2\}|12)|\^(?:2|\{2\})/g, '');
+    // «Δx = x₂ − x₁» is a law about places, «x² − 4» is not.
+    const bare = latex.replace(/\\Delta\s*(?:x|\\vec\{x\})|x(?=_)/g, 's').replace(/\\(?:,|;|!|quad|displaystyle|left|right|cdot|times|Delta)|\s/g, '').replace(/\\[td]?frac(?:\{1\}\{2\}|12)|\^(?:2|\{2\})/g, '');
     return LAW.test(bare) && !/\d|x|\\(?:int|lim|sum|sqrt\{\})|\\\\/.test(bare.replace(/_(?:\{[^{}]*\}|\d)/g, ''));
   };
   return steps.filter((s, i) => !(i > at && s.kind === 'write_formula' && s.latex && law(s.latex)));
@@ -1385,6 +1387,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     asksForDefinition(req.text) ? DEFINITION_NOTE : '',
     asksForTranslation(req.text) ? TRANSLATION_NOTE : '',
     asksToDeleteIt(req.text) ? DELETE_IT_NOTE : '',
+    listNote(req.text, req.room, ctx, req.touchedId),
   ]
     .filter(Boolean)
     .join('\n');

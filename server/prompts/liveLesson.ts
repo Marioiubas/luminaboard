@@ -263,14 +263,15 @@ Rules
 - In the class's language and notation (in a Greek class υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8; in an English class a decimal point, 9.8).
 - "reply" stays empty. Only if you cannot tell the topic, reply with no blocks and a short question back in "reply".`;
 
-export const EXERCISE_PROMPT_VERSION = 'exercise@2026-12-25.1';
+export const EXERCISE_PROMPT_VERSION = 'exercise@2026-12-31.1';
 
 export const EXERCISE_PROMPT = `You write ONE new practice exercise for a Λύκειο (ages 15–18) math or physics class, like the one the teacher gives: the same skill and difficulty, different numbers (chosen so the answer comes out clean).
-Reply with JSON only: {"latex":"...","label":"...","answer":"...","reply":""}
-- "latex": bare KaTeX LaTeX, no $ signs: the exercise statement, words in \\text{}, at most 3 lines in \\begin{aligned} … \\end{aligned} with \\\\ between lines. In a Greek class write it in Greek with the class's notation (υ, α, \\ημ, decimal comma 9{,}8).
+Reply with JSON only: {"text":"...","latex":"...","label":"...","answer":"...","reply":""}
+- "text": an exercise told in words (a body that moves, a sum of money): one to three plain sentences with their units, short maths in $…$. "latex" is then empty. Every number that can change is another one than in the original.
+- "latex": an exercise that is one expression to work on ("text" is then empty): bare KaTeX LaTeX, no $ signs, words in \\text{}, at most 3 lines in \\begin{aligned} … \\end{aligned} with \\\\ between lines. In a Greek class write it in Greek with the class's notation (υ, α, \\ημ, decimal comma 9{,}8).
 - "label": short, in the class's language («Άσκηση», "Exercise").
 - "answer": the final answer in plain text (checked), for the teacher only.
-- "reply" stays empty. Only if the original exercise is unclear, reply {"latex":"","label":"","answer":"","reply":"short question back"}.`;
+- "reply" stays empty. Only if the original exercise is unclear, reply {"text":"","latex":"","label":"","answer":"","reply":"short question back"}.`;
 
 export const HINT_PROMPT_VERSION = 'hint@2026-12-25.1';
 
