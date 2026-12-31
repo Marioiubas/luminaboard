@@ -51,6 +51,7 @@ import { runConfiguredJsonAI } from './providerRunner';
 import { FOLLOW_ALONG_RULES, OVERHEARD_RULES, VOICE_COMMANDS_PROMPT } from '../prompts/liveLesson';
 import { asksForMore, forNewSlide, forOtherSlide, seams } from './secondRequest';
 import { aboutSticky, allNotesRule, noteBeside, stickyRule } from './stickyRule';
+import { formulaFromTheSlide, fromTheSlide } from './aboutTheSlide';
 import { foldGreek, hasGreek, matchGreekVoiceRule, maybeWantsContentEl, simulationOf, SLIDE_WHERE, normalizeGreekCommand, splitDeliveryEl } from './voiceRulesEl';
 import { writeFormula } from './formulaEngine';
 import { drawDiagram } from './diagramEngine';
@@ -193,7 +194,7 @@ const PLACE_AT_END_EN = /\s+(?:right |just )?(?:(?:under|below|beneath|underneat
 const ONLY_A_PLACE_EN = /^(?:(?:right |just )?(?:under|below|beneath|underneath|above|over|beside|next to|near|after)(?: (?:it|this|that|them|the (?:exercise|problem|question|text|formula|drawing|graph|diagram|definition|example)))?|at the (?:side|bottom|top)|here|again)$/i;
 const ITS_OWN_EN = /^(?:its|the|their|a|an)\s+(?:full |complete |short |detailed )?(?:solution|answer|formula|equation|definition|explanation|proof|method|working|derivation|steps?|units?|meaning|symbols?|result)(?:\s+(?:step by step|in detail|in (?:one|a) (?:sentence|line)))?$/i;
 /** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
-const maybeWantsContent = (body: string): boolean => (!hasGreek(body) && ITS_OWN_EN.test(body.replace(PLACE_AT_END_EN, ''))) || (hasGreek(body) ? maybeWantsContentEl(body) : (COUNTED_EN.test(body) && !A_SENTENCE_EN.test(body.split(/\b(?:that|which|who)\b/i)[0])) || /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
+const maybeWantsContent = (body: string): boolean => fromTheSlide(hasGreek(body) ? foldGreek(body) : body.replace(PLACE_AT_END_EN, '')) || (!hasGreek(body) && ITS_OWN_EN.test(body.replace(PLACE_AT_END_EN, ''))) || (hasGreek(body) ? maybeWantsContentEl(body) : (COUNTED_EN.test(body) && !A_SENTENCE_EN.test(body.split(/\b(?:that|which|who)\b/i)[0])) || /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
 
 function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
@@ -304,7 +305,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (formula) {
     const what = formula[1].trim();
     // "The formula under it": which one, the slide says.
-    if (ONLY_A_PLACE_EN.test(what)) return null;
+    if (ONLY_A_PLACE_EN.test(what) || formulaFromTheSlide(what)) return null;
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
 
@@ -841,6 +842,23 @@ export function questionFirst(steps: VoiceAction[]): VoiceAction[] {
   return [...steps.slice(0, first), steps[at], ...steps.slice(first, at), ...steps.slice(at + 1)];
 }
 
+/**
+ * «Γράψε μια άσκηση για την ταχύτητα» planned as the exercise and «υ = s/t =» under it: the class is to think of the formula.
+ * Only a formula in letters under an exercise with numbers; an integral or an equation to be worked on is the exercise itself.
+ */
+export function methodNotGiven(steps: VoiceAction[], said: string): VoiceAction[] {
+  const t = foldGreek(said);
+  if (!/(?:ασκησ|προβλημα|\b(?:exercise|problem)s?\b)/.test(t) || /(?:τυπο|σχεση|εξισωσ|λυσ|λυμεν|απαντησ|υποδειξ|βοηθ|εξηγ|θεωρια|μεθοδο|\b(?:formula|equation|solution|solved?|answer|hint|help|explain|theory|method|with)\b)/.test(t)) return steps;
+  const at = steps.findIndex((s) => s.kind === 'write_on_board' && (s.text?.match(/\d+(?:[.,]\d+)?/g) ?? []).length >= 2);
+  if (at < 0) return steps;
+  const LAW = /^(?:\\[a-zA-Z]+|[\p{L}])(?:_(?:\{[^{}]*\}|[\p{L}\d]))?=[^=]+=?$/u;
+  const law = (latex: string) => {
+    const bare = latex.replace(/\\(?:,|;|!|quad|displaystyle|left|right|cdot|times|Delta\s*[a-zA-Z]?)|\s/g, '').replace(/\\[td]?frac(?:\{1\}\{2\}|12)|\^(?:2|\{2\})/g, '');
+    return LAW.test(bare) && !/\d|x|\\(?:int|lim|sum|sqrt\{\})|\\\\/.test(bare.replace(/_(?:\{[^{}]*\}|\d)/g, ''));
+  };
+  return steps.filter((s, i) => !(i > at && s.kind === 'write_formula' && s.latex && law(s.latex)));
+}
+
 /** «γράψε πόσο είναι το διάστημα» planned as a sum and a line that stops before its result: the result ends the line. */
 export function withResult(steps: VoiceAction[], planned: VoiceAction[]): VoiceAction[] {
   if (steps.length !== 2 || planned[0]?.kind !== 'calculate' || steps[0].kind !== 'answer' || steps[1].kind !== 'write_on_board') return steps;
@@ -925,7 +943,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const fresh = steps[0]?.kind === 'new_slide' && steps.length > 1 ? onNewSlide(req.text, req.room) : null, asked = fresh?.rest ?? req.text;
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
-  steps = questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked));
+  steps = methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked);
   // «Σχεδίασε το πείραμα στον πίνακα» planned as opening the one that is open: a picture of it, no second one over it.
   if (/^(?:(?:lumina|λουμινα|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*) /.test(foldGreek(asked))) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && cardsHere(req.room).some((w) => labIdOf(w.widgetKind) === s.lab) ? { kind: 'run_experiment', act: 'picture_on_board' } : s));
   // The explanation first: with it the drawing can be told from its words, and is the exact one that was asked for.
