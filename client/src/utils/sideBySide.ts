@@ -1,6 +1,7 @@
 import { BOARD_HEIGHT, BOARD_WIDTH, type BoardElement, type PinnedWidget } from '@shared/types';
 import { translateElement } from './canvasRenderer';
 import { justBeside, saysBeside } from '@shared/boardWords';
+import { UNDER_PANEL } from './boardComposer';
 export { besideOrAboutIt, saysBeside } from '@shared/boardWords';
 
 /** The box around several items. */
@@ -43,14 +44,14 @@ export const aboutTheCard = (said: string): boolean => besideACard(said) || /ÏƒÏ
 /** Narrower than this a card is no longer worked with. */
 const CARD_LEAST = 600;
 /** The live panel covers the left of the board from here down. */
-const PANEL_TOP = 780;
+const panelTop = () => UNDER_PANEL.y;
 
 /** What is written at the left of the card is one column: the next item goes under it, in line with it. False: there is no such column. Null: it is full. */
 export function underColumn(card: Placed, written: BoardElement[], w: number, h: number, bounds: (el: BoardElement) => Box): { x: number; y: number } | null | false {
   const boxes = written.map(bounds);
   if (!boxes.length || boxes.some((b) => b.x + b.w > card.x)) return false;
   const x = Math.round(Math.min(...boxes.map((b) => b.x))), y = Math.round(Math.max(...boxes.map((b) => b.y + b.h)) + GAP);
-  return x + w <= card.x - 8 && y + h <= PANEL_TOP ? { x, y } : null;
+  return x + w <= card.x - 8 && y + h <= panelTop() ? { x, y } : null;
 }
 
 /**
@@ -58,13 +59,13 @@ export function underColumn(card: Placed, written: BoardElement[], w: number, h:
  * item in one column. Null: not without making something too small.
  */
 export function roomBeside(card: Placed, written: BoardElement[], w: number, h: number, bounds: (el: BoardElement) => Box): { at: { x: number; y: number }; moved: BoardElement[]; box: { x: number; y: number; width: number; height: number } } | null {
-  const first = written.map(bounds), low = first.length ? Math.max(...first.map((b) => b.y + b.h)) + GAP : 0, over = first.length ? low + h - PANEL_TOP : 0;
+  const first = written.map(bounds), low = first.length ? Math.max(...first.map((b) => b.y + b.h)) + GAP : 0, over = first.length ? low + h - panelTop() : 0;
   // What is written began half way down: it goes up as much as is needed.
   const up = over > 0 && Math.min(...first.map((b) => b.y)) - over >= 36 ? Math.ceil(over) : 0;
   if (up) written = written.map((el) => translateElement(el, 0, -up));
   const boxes = written.map(bounds), bottom = low - up;
-  const x = boxes.length ? Math.min(...boxes.map((b) => b.x)) : EDGE, y = boxes.length ? bottom : Math.max(60, Math.min(card.y, PANEL_TOP - h));
-  if (y + h > PANEL_TOP) return null;
+  const x = boxes.length ? Math.min(...boxes.map((b) => b.x)) : EDGE, y = boxes.length ? bottom : Math.max(60, Math.min(card.y, panelTop() - h));
+  if (y + h > panelTop()) return null;
   const item = { id: 'item', kind: 'shape', shapeType: 'rect', x1: x, y1: y, x2: x + w, y2: y + h, color: '', width: 0, createdAt: 0 } as BoardElement;
   const shared = sharedSpace([card], [...written, item], bounds);
   if (!shared || shared.cards[0].box.width < Math.min(CARD_LEAST, card.width)) return null;

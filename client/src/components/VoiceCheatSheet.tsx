@@ -25,6 +25,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     examples: [
       { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
       { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide'), tryable: true },
+      { say: t('Lumina, write the bubble sort algorithm'), does: t('With its lines set in. Also “in ΓΛΩΣΣΑ”, “in Python”, or any program in your own words'), tryable: true },
+      { say: t('Lumina, make its table of values'), does: t('Of the program on the slide, worked out by running it. Also “what does it print?”, “with Όσο instead of Για”, “draw its flowchart”'), tryable: true },
       { say: t('Lumina, draw the forces on a box on an incline'), does: t('Draws a neat diagram you can change in words'), tryable: true },
       { say: t('Lumina, draw the sodium atom'), does: t('Or an ion, “the 2-propanol molecule”, “the water molecule”. Exact, with a slider for the atomic number'), tryable: true },
       { say: t('Lumina, draw the resultant of a 3 newton and a 4 newton force at right angles'), does: t('Also “the components of a force” and “the unit circle at 150 degrees”, with sliders to change them'), tryable: true },

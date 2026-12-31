@@ -102,6 +102,8 @@ export function wholeText(text: string): string {
 export function describeElement(el: BoardElement): string {
   switch (el.kind) {
     case 'text':
+      // A program keeps its spaces: in Python they are its structure.
+      if (el.code) return `program (${el.code === 'python' ? 'Python' : 'ΓΛΩΣΣΑ'}) "${el.text.slice(0, 1200).replace(/\n/g, ' ⏎')}"`;
       return el.boxColor
         ? `sticky note (${el.boxColor}) "${short(el.text, 200)}"`
         : `text "${wholeText(el.text)}" ${colorName(el.color)} ${Math.round(el.fontSize)}px${el.fontWeight === 'bold' ? ' bold' : ''}`;
@@ -341,7 +343,7 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
   const exists = (id: string) => room.pages.some((p) => p.elements.some((el) => el.id === id)) || (room.pinnedWidgets ?? []).some((w) => w.id === id);
   const needsElement =
     ['edit_element', 'move_element', 'delete_element', 'highlight_element', 'connect_elements', 'mark_element', 'copy_element', 'move_to_slide'].includes(step.kind) ||
-    ((step.kind === 'cover' || step.kind === 'uncover' || step.kind === 'organise' || step.kind === 'text_lines' || step.kind === 'instrument') && Boolean(step.target)) ||
+    ((step.kind === 'cover' || step.kind === 'uncover' || step.kind === 'organise' || step.kind === 'text_lines' || step.kind === 'instrument' || step.kind === 'write_program') && Boolean(step.target)) ||
     (step.kind === 'zoom_view' && step.zoom === 'focus') ||
     // A diagram parameter: with no item named, the teacher's screen picks the open experiment or the one live diagram.
     ((step.kind === 'set_parameter' || step.kind === 'animate_parameter') && /^#?\d+$/.test(step.target?.trim() ?? ''));

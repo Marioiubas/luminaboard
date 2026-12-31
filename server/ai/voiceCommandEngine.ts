@@ -15,6 +15,8 @@ import { placedWriting } from './placedWriting';
 import { fractionsSaid, quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { adjustTimer, timerRule } from './timerRule';
+import { programOnSlide, programRule, solvedByProgram, writeProgram } from './programs';
+import { tidyProgram } from '../../shared/lab/program';
 import { oneText } from './oneText';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { studyRule } from './spokenFormula';
@@ -984,7 +986,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const unit = place && 'chapter' in place ? place.chapter : undefined;
   if (place && !unit) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && s.lab === 'for_unit' ? { kind: 'none', reply: 'When the unit is chosen I will suggest its experiment.' } : s));
   steps = steps.map((s) => (s.kind === 'open_lab' ? withDetails(s, steps, req.text) : s));
-  if (steps.some((s) => ['visualise', 'write_notes', 'open_book', 'draw_diagram', 'build_simulation', 'lesson_summary'].includes(s.kind))) req.onSlow?.();
+  if (steps.some((s) => ['visualise', 'write_notes', 'write_program', 'open_book', 'draw_diagram', 'build_simulation', 'lesson_summary'].includes(s.kind))) req.onSlow?.();
   // A tool may finish as several steps (lesson_summary = a new slide, then its text).
   const done = await Promise.all(
     steps.map(async (raw): Promise<VoiceAction | VoiceAction[]> => {
@@ -1006,7 +1008,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
         case 'study_function':
           return studyFunction(step);
         case 'solve_steps':
-          return solveSteps(step, subject);
+          return solvedByProgram(step.text ?? '', req.room) ? writeProgram({ ...step, text: step.text }, req.room) : solveSteps(step, subject);
         case 'calculate':
           return calculate(unitSaid(step, req), req.room);
         case 'similar_exercise':
@@ -1046,7 +1048,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
 }
 
 /** «Δx⃗» in a sentence: the letters of the board have no such arrow and show an empty box. In a formula it stays. «⏎» is how the AI was shown a new line. */
-const withoutArrows = (s: VoiceAction): VoiceAction => (s.text && ['write_on_board', 'edit_element', 'add_sticky'].includes(s.kind) ? { ...s, text: s.text.replace(/[\u20D6\u20D7]/g, '').replace(/\s*⏎\s*/g, '\n') } : s);
+const withoutArrows = (s: VoiceAction): VoiceAction => (s.text && !s.code && ['write_on_board', 'edit_element', 'add_sticky'].includes(s.kind) ? { ...s, text: s.text.replace(/[\u20D6\u20D7]/g, '').replace(/\s*⏎\s*/g, '\n') } : s);
 
 /** Beside a formula the words are its explanation: «Εξήγηση:» in front of each says nothing. */
 export const toldOnce = (steps: VoiceAction[]): VoiceAction[] => steps.map((s, i) => { const plain = s.kind === 'write_on_board' && steps[i - 1]?.kind === 'write_formula' ? s.text?.replace(/^\s*(?:εξήγηση|επεξήγηση|explanation)\s*:\s*/iu, '') : undefined; return plain && plain !== s.text ? { ...s, text: plain[0].toUpperCase() + plain.slice(1) } : s; });
@@ -1109,7 +1111,7 @@ export function spokenFunctionNames(text: string): string {
 const DEFINITE = /^(?!.* (?:is|are|was|were|has|have|equals?|moves?|stays?|ειναι|εχουν|ισον|\p{L}{2,}(?:ται|ει|ουν))(?: |$))(?:το|τον|τη|την|τα|τισ|τουσ|the) /u;
 
 /** Their text says what about, not the words themselves. */
-const TOPIC = new Set<VoiceAction['kind']>(['draw_diagram', 'write_formula', 'write_notes', 'open_book', 'organise', 'build_simulation', 'plot', 'visualise']);
+const TOPIC = new Set<VoiceAction['kind']>(['draw_diagram', 'write_formula', 'write_notes', 'open_book', 'organise', 'build_simulation', 'plot', 'visualise', 'write_program']);
 
 /** «Γράψε τη λέξη Περίοδος δίπλα στο πείραμα»: the word as it is, without where it goes. */
 function theWord(words: string, room: RoomState): VoiceAction | null {
@@ -1145,6 +1147,9 @@ function headingAt(said: string): VoiceAction | null {
 export function instantAction(text: string, room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction } {
   const said = bareCommand(text);
   if (said) return instantAction(said, room, pointed);
+  // Before the words are read as words: «γράψε τον αλγόριθμο της φυσαλίδας», «17 mod 5», «κάνε τον πίνακα τιμών».
+  const program = programRule(text, room, pointed);
+  if (program) return { action: program };
   const now = withoutNow(text), done = now ? instantAction(now, room, pointed).action : null;
   if (done && (!HAS_WORDS(done) || TOPIC.has(done.kind))) return { action: done };
   // «Πόσο είναι το 200 στο δυαδικό, γράψ' το στον πίνακα»: the question, answered in writing.
@@ -1387,7 +1392,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   const settings = !instant && req.lab ? labSteps(req.text, req.lab) : null;
   if (settings) return { steps: settings, source: 'rules', providerUsed: null };
   if (instant) {
-    if (instant.kind === 'draw_diagram' || (instant.kind === 'write_notes' && !instant.notes) || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
+    if (instant.kind === 'draw_diagram' || instant.kind === 'write_program' || (instant.kind === 'write_notes' && !instant.notes) || (instant.kind === 'open_book' && instant.part === 'notes') || (instant.kind === 'open_lab' && instant.lab === 'for_unit' && !labsForLesson(req.room.lesson).length)) req.onSlow?.();
     const conclusion = instant.length === 'conclusion';
     const written = instant.kind !== 'write_notes' || instant.notes ? instant : await writeNotes(conclusion || instant.length === 'exercise' || instant.length === 'solved' ? instant : namedTopic(besideDrawing(instant, [], req.text, req.room), req.room, req.lab?.title), req.room, undefined, experimentShown(req.lab, req.room, conclusion ? 'το πείραμα' : req.text));
     const done = written.kind === 'write_notes' || written.kind === 'none' ? written : await completeFormula(written, subject, req);
@@ -1448,6 +1453,7 @@ export function showsCollision(text: string): boolean {
 /** «άλλαξε το πέντε σε επτά στην εξίσωση»: a formula is changed as a formula, also when only words came. */
 function editFormula(step: VoiceAction, room: RoomState): VoiceAction {
   const el = room.pages.flatMap((p) => p.elements).find((e) => e.id === step.elementId);
+  if (el?.kind === 'text' && el.code && step.text) return { ...step, text: tidyProgram(step.text.replace(/ ?⏎/g, '\n'), el.code) };
   if (el?.kind === 'text' && step.latex && !step.text) return { ...step, text: `$${step.latex}$`, latex: undefined };
   // The AI saw only its beginning: written again, the rest would be lost.
   if (el?.kind === 'text' && step.text && el.text.length > TEXT_SHOWN + 60) return { kind: 'none', reply: 'That text is too long to be written again without losing some of it. Tell me which line to change.' };
@@ -1459,6 +1465,9 @@ function editFormula(step: VoiceAction, room: RoomState): VoiceAction {
 export async function completeFormula(action: VoiceAction, subject?: string, board?: Pointed & { room: RoomState }): Promise<VoiceAction> {
   if (action.kind === 'open_book' && board) return openBook(action, board.room);
   if (action.kind === 'write_notes' && board) return writeNotes(action, board.room);
+  if (action.kind === 'write_program' && board) return writeProgram(action, board.room);
+  // A program is written as it is.
+  if (action.kind === 'write_on_board' && action.code) return action;
   if (action.kind === 'open_lab' && action.lab === 'for_unit') {
     const there = new Set((board?.room.pinnedWidgets ?? []).filter((w) => w.pageId === board?.room.currentPageId).map((w) => w.widgetKind));
     const lab = labsForLesson(board?.room.lesson).find((l) => !there.has(`lab:${l.id}`));
@@ -1469,6 +1478,12 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
   }
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
+    // «Σχεδίασε το διάγραμμα ροής του», with a program on the slide: of that one.
+    const program = board && !action.elementId && /διαγραμμα(?:τοσ)? ροησ|flow ?chart/.test(foldGreek(said)) && !/ που | για (?:την?|το) /.test(foldGreek(said)) ? programOnSlide(board.room, board) : undefined;
+    if (program) {
+      const flow = await drawDiagram({ request: said, subject, about: program.text });
+      if (flow.spec && flow.layout) return { ...action, label: flow.spec.title, diagram: { spec: flow.spec, layout: flow.layout } };
+    }
     if (board) {
       // «τα ύψη του τριγώνου», with a triangle on the slide: in that one, whichever words the tool was given.
       const last = action.elementId ? undefined : graphsOnSlide(board.room, board).pop();

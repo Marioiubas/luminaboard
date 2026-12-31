@@ -337,14 +337,14 @@ export function sideBySide(el: BoardElement, elements: BoardElement[], bounds: (
 const hits = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** A frame that touches the panel's edge is not behind it. */
-const WELL_UNDER: Box = { x: 0, y: UNDER_PANEL.y + 24, w: UNDER_PANEL.w - 24, h: UNDER_PANEL.h - 24 };
+const wellUnder = (): Box => ({ x: 0, y: UNDER_PANEL.y + 24, w: UNDER_PANEL.w - 24, h: UNDER_PANEL.h - 24 });
 
 /** The nearest place to where an item was put that does not lie on something it did not lie on before. */
 export function clearOf(moved: BoardElement, before: BoardElement, elements: BoardElement[], bounds: (el: BoardElement) => Box): BoardElement {
   const others = elements.filter((o) => o.id !== moved.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o));
   const [now, was] = [bounds(moved), bounds(before)];
   // What the live panel covers nobody sees: it is in the way like any other item.
-  const inWay = [...others.map(bounds).filter((b) => !hits(was, b)), ...(hits(was, WELL_UNDER) ? [] : [WELL_UNDER])];
+  const inWay = [...others.map(bounds).filter((b) => !hits(was, b)), ...(hits(was, wellUnder()) ? [] : [wellUnder()])];
   if (!inWay.some((b) => hits(now, b))) return moved;
   // A line of writing sent to the middle: across the middle, at the height it has.
   const level = { ...now, y: was.y };
@@ -361,7 +361,7 @@ export function resized(el: BoardElement, sized: BoardElement, elements: BoardEl
   const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o)), was = bounds(el);
   const at = clearOf(sized, el, elements, bounds);
   if ((el.kind !== 'diagram' && el.kind !== 'image') || sized.kind !== el.kind || sized.width <= el.width) return at;
-  const around = [...others.map(bounds), WELL_UNDER];
+  const around = [...others.map(bounds), wellUnder()];
   // It lay on something before: that was wanted.
   if (around.some((b) => hits(was, b)) || !around.some((b) => hits(bounds(at), b))) return at;
   for (const part of [0.75, 0.5, 0.25, 0.12]) {
@@ -387,7 +387,7 @@ export function pushedDown(el: BoardElement, sized: BoardElement, elements: Boar
   const to = (o: BoardElement) => { const b = bounds(o); return { ...b, y: b.y + dy }; };
   // Each may lie on the next one now.
   for (const o of down) for (const p of others) if (!down.has(p) && hits(to(o), bounds(p)) && !hits(bounds(o), bounds(p))) down.add(p);
-  for (const o of down) if (bounds(o).y < was.y + was.h - 8 || to(o).y + to(o).h > BOARD_HEIGHT - 12 || (hits(to(o), WELL_UNDER) && !hits(bounds(o), WELL_UNDER))) return null;
+  for (const o of down) if (bounds(o).y < was.y + was.h - 8 || to(o).y + to(o).h > BOARD_HEIGHT - 12 || (hits(to(o), wellUnder()) && !hits(bounds(o), wellUnder()))) return null;
   return [...new Map([...down].flatMap((o) => [o, ...coversOn(o, elements)]).map((o) => [o.id, translateElement(o, 0, dy)])).values()];
 }
 
@@ -398,7 +398,7 @@ export function pushedDown(el: BoardElement, sized: BoardElement, elements: Boar
 export function madeToFit(el: BoardElement, now: BoardElement, text: string, elements: BoardElement[], bounds: (el: BoardElement) => Box): { next: BoardElement; down: BoardElement[] } | null {
   if (now.kind !== 'text' || now.boxColor) return null;
   const others = elements.filter((o) => o.id !== el.id && o.kind !== 'stroke' && !isCover(o) && !isMark(o)).map(bounds).filter((b) => !hits(bounds(el), b));
-  const over = (e: BoardElement) => { const b = bounds(e); return others.some((o) => hits(b, o)) || hits(b, WELL_UNDER) || b.x + b.w > BOARD_WIDTH - 16 || b.y + b.h > BOARD_HEIGHT - 12; };
+  const over = (e: BoardElement) => { const b = bounds(e); return others.some((o) => hits(b, o)) || hits(b, wellUnder()) || b.x + b.w > BOARD_WIDTH - 16 || b.y + b.h > BOARD_HEIGHT - 12; };
   if (!over(now)) return null;
   const least = Math.max(46, ...now.text.split('\n').map((l) => l.length));
   for (const f of [1, 0.9, 0.8, 0.7]) {

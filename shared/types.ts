@@ -110,6 +110,8 @@ export interface TextElement {
   fontWeight?: 'normal' | 'bold';
   /** When set, the text renders as a shared sticky note with this paper colour. */
   boxColor?: StickyColor;
+  /** A program: letters of one width, every line and space as it is, its words coloured. */
+  code?: 'glossa' | 'python';
   createdAt: number;
 }
 
@@ -2120,6 +2122,7 @@ export type VoiceActionKind =
   | 'go_to_slide'
   | 'new_slide'
   | 'write_on_board'
+  | 'write_program'
   | 'write_formula'
   | 'draw_diagram'
   | 'plot'
@@ -2209,6 +2212,9 @@ export interface VoiceAction {
   title?: string;
   /** write_on_board: the exact words to write. write_formula: the formula asked for, in words. */
   text?: string;
+  /** write_on_board: the words are a program. write_program: how it is written. */
+  code?: 'glossa' | 'python';
+  program?: 'algorithm' | 'program' | 'python';
   /** write_formula: the formula as bare KaTeX LaTeX, and a short name for it. */
   latex?: string;
   label?: string;

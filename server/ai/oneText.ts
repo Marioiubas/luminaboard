@@ -18,7 +18,7 @@ export function oneText(steps: VoiceAction[], drawingThere: boolean): VoiceActio
   if (steps.length > 2 && steps[0].kind === 'new_slide') return [steps[0], ...oneText(steps.slice(1), false)];
   if (steps.some((s) => !DRAWS.has(s.kind) && s.kind !== 'write_on_board' && s.kind !== 'write_formula' && s.kind !== 'answer')) return steps;
   const drawing = drawingThere || steps.some((s) => DRAWS.has(s.kind));
-  let words = steps.filter((s) => s.kind === 'write_on_board' && s.text?.trim() && !s.elementId && !s.failed);
+  let words = steps.filter((s) => s.kind === 'write_on_board' && s.text?.trim() && !s.elementId && !s.failed && !s.code);
   // Without a drawing only a numbered list is certainly one thing; its heading may stand larger above it.
   if (!drawing) {
     if (words.filter((s) => STEP.test(s.text!) || /^\s*(?:\d{1,2}|[α-ωa-z])\s*[.)]/iu.test(s.text!)).length < 2) return steps;

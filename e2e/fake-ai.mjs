@@ -110,6 +110,11 @@ globalThis.fetch = async (url, init) => {
     raw = { items: [{ where: 'top-left', text: '27+35=' }] };
   }
   if (/Teacher said: "Lumina, πόσο κάνει αυτό που έγραψα"/.test(asked)) raw = { steps: [{ kind: 'answer', reply: /27\+35=/.test(asked) ? 'Κάνει 62.' : 'Δεν έχει διαβαστεί ακόμη.' }] };
+  // A program in ψευδογλώσσα, its first try without «Τέλος_αν».
+  if (/Request: [^\n]*ελέγχει αν ο μαθητής περνάει/.test(asked)) {
+    const lines = ['Αλγόριθμος Βαθμός', "Εμφάνισε 'Δώσε βαθμό'", 'Διάβασε β', 'Αν β >= 10 τότε', "Εμφάνισε 'Περνάει'", 'Αλλιώς', "Εμφάνισε 'Δεν περνάει'", 'Τέλος_αν', 'Τέλος Βαθμός'];
+    raw = { lines: /does not run/.test(asked) ? lines : lines.filter((l) => l !== 'Τέλος_αν'), reply: '' };
+  }
   // A list that gets one more point while an explanation stands under it.
   const LIST = ['Αιτίες του πολέμου:', '• Ο ιμπεριαλιστικός ανταγωνισμός των μεγάλων δυνάμεων για αγορές και αποικίες', '• Ο μιλιταρισμός και ο αγώνας εξοπλισμών, κυρίως μεταξύ Γερμανίας και Βρετανίας', '• Οι συμμαχίες και το σύστημα των αλληλοεξαρτώμενων υποχρεώσεων των κρατών', '• Ο εθνικισμός και οι διεκδικήσεις των λαών των Βαλκανίων'];
   if (/Teacher said: "Lumina, γράψε τις αιτίες του πολέμου σε λίστα"/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: LIST.join('\n') }] };

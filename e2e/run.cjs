@@ -78,6 +78,7 @@ const SCRIPTS = {
   'by-name': { seconds: 20, own: true },
   'two-sides': { seconds: 20, own: true },
   'pen-and-list': { seconds: 10, own: true },
+  programs: { seconds: 25, own: true },
   'timer-hands': { seconds: 30, own: true },
   cards: { seconds: 40, own: true },
   'text-lines': { seconds: 20, own: true },

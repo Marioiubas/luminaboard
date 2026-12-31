@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-31.4';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-31.5';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -119,6 +119,20 @@ Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - In a Greek class use the class's notation: υ, α, \\ημ \\συν \\εφ, decimal comma 9{,}8.
 - "label": a short name in the class's language: «Λύση» in a Greek class, "Solution" in an English one.
 - "reply" stays empty. Only if the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
+
+export const PROGRAM_PROMPT_VERSION = 'program@2026-12-31.1';
+
+/** Programs on the board, for the informatics of the Greek Λύκειο. ΓΛΩΣΣΑ is run by the app before the class sees it. */
+export const PROGRAM_PROMPT = `You write one short program on a classroom whiteboard for an informatics lesson of the Greek Λύκειο.
+Reply with JSON only: {"lines":["...","..."],"reply":""}
+- "lines": the program and nothing else, one command per line, at most 24 lines. No explanation, no numbering, no code fences. A remark only where the class needs it: after ! in ΓΛΩΣΣΑ, after # in Python.
+- Do exactly what was asked, with the numbers that were given, in the simplest way a student of this class would write it. Short meaningful Greek names for variables (Σ, ΜΟ, μέγιστος, πλήθος, βαθμός); in Python names in Latin letters.
+- ψευδογλώσσα: «Αλγόριθμος Όνομα» … «Τέλος Όνομα», the name one word (words joined with _). Assignment with ←. Input «Διάβασε χ, ψ» or a line «Δεδομένα // Α, Ν //» for what is already known; output «Εμφάνισε 'κείμενο', χ».
+- ΓΛΩΣΣΑ: ΠΡΟΓΡΑΜΜΑ Όνομα, ΜΕΤΑΒΛΗΤΕΣ with ΑΚΕΡΑΙΕΣ: / ΠΡΑΓΜΑΤΙΚΕΣ: / ΧΑΡΑΚΤΗΡΕΣ: / ΛΟΓΙΚΕΣ: (arrays with their size, Α[10]), ΑΡΧΗ, commands, ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. The words of the language in capitals: ΔΙΑΒΑΣΕ, ΓΡΑΨΕ, ΑΝ. Every variable declared, every value of a kind that fits (a mean is ΠΡΑΓΜΑΤΙΚΗ).
+- In both, only these commands: Αν … τότε / Αλλιώς_αν … τότε / Αλλιώς / Τέλος_αν; Επίλεξε … / Περίπτωση … / Περίπτωση Αλλιώς / Τέλος_επιλογών; Όσο … επανάλαβε / Τέλος_επανάληψης; Αρχή_επανάληψης / Μέχρις_ότου …; Για ι από 1 μέχρι Ν (με_βήμα 2) / Τέλος_επανάληψης; ΚΑΛΕΣΕ and ΣΥΝΑΡΤΗΣΗ / ΔΙΑΔΙΚΑΣΙΑ after ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. Operators + - * / ^ DIV MOD, = <> < <= > >=, ΚΑΙ Ή ΟΧΙ; functions Α_Μ, Α_Τ, Τ_Ρ, ΗΜ, ΣΥΝ, ΕΦ, Ε, ΛΟΓ. Decimals with a point. Text between single quotes. Sums and counters start from 0 before the loop.
+- Python 3: four spaces for each level, input() with int() or float(), print(), for … in range(…). No imports unless needed.
+- When a program on the slide is to be changed, write all of it again with only that change.
+- "reply" stays empty. Only when it cannot be told what the program should do: {"lines":[],"reply":"short question back"}, in the class's language.`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-22.1';
 
@@ -301,7 +315,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-31.4';
+export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-31.5';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole

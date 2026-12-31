@@ -1,0 +1,295 @@
+import { foldWord, parseGlossa, runGlossa, type GlossaResult } from './glossa';
+
+/**
+ * A program written on the board: its lines set in with their structure, its words coloured, and,
+ * for ΓΛΩΣΣΑ and the free «Αλγόριθμος … Τέλος», what it writes and its «πίνακας τιμών», worked
+ * out by running it.
+ */
+export type ProgramLang = 'glossa' | 'python';
+
+const STEP = '   ';
+
+/** Words people say with a space and the language writes with a line under. */
+const JOINED: Array<[RegExp, string]> = [
+  [/(τέλος|τελος)[ _](αν|επανάληψης|επαναληψης|επιλογών|επιλογων|προγράμματος|προγραμματος|συνάρτησης|συναρτησης|διαδικασίας|διαδικασιας)(?![\p{L}\p{N}_])/giu, '$1_$2'],
+  [/(μέχρις|μεχρις)[ _](ότου|οτου)(?![\p{L}\p{N}_])/giu, '$1_$2'],
+  [/(αρχή|αρχη)[ _](επανάληψης|επαναληψης)(?![\p{L}\p{N}_])/giu, '$1_$2'],
+  [/(αλλιώς|αλλιως)[ _](αν)(?![\p{L}\p{N}_])/giu, '$1_$2'],
+  [/(με)[ _](βήμα|βημα)(?![\p{L}\p{N}_])/giu, '$1_$2'],
+];
+
+const wordsOf = (line: string): string[] => (line.replace(/'[^']*'|"[^"]*"|«[^»]*»|!.*$|\/\/.*$/gu, ' ').match(/[\p{L}_][\p{L}\p{N}_]*/gu) ?? []).map(foldWord);
+
+type Opens = 'unit' | 'part' | 'block' | 'select' | 'case';
+
+/** ΓΛΩΣΣΑ set in as in the book, whatever the spaces it came with. A piece of a program is fine too. */
+export function tidyGlossa(source: string): string {
+  const open: Opens[] = [];
+  const shut = (...kinds: Opens[]) => { while (open.length && kinds.includes(open[open.length - 1])) open.pop(); };
+  return source.replace(/\r/g, '').replace(/\t/g, ' ').split('\n').map((raw) => {
+    let line = raw.trim().replace(/<\s?[-–—](?=\s|[^\s>=-])/g, '←').replace(/\s*←\s*/g, ' ← ');
+    // Not inside what is written between quotes.
+    line = line.split(/('[^']*'|"[^"]*"|«[^»]*»)/).map((p, i) => (i % 2 ? p : JOINED.reduce((s, [was, is]) => s.replace(was, is), p))).join('');
+    if (!line) return '';
+    const words = wordsOf(line), first = words[0] ?? '', last = words[words.length - 1] ?? '';
+    let at: number | null = null;
+    if (/^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ|ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ)$/.test(first)) { open.length = 0; at = 0; open.push('unit'); }
+    else if (/^(?:ΣΤΑΘΕΡΕΣ|ΜΕΤΑΒΛΗΤΕΣ|ΑΡΧΗ)$/.test(first)) { shut('part', 'unit'); at = open.length; open.push('part'); }
+    else if (/^ΤΕΛΟΣ(?:_ΠΡΟΓΡΑΜΜΑΤΟΣ|_ΣΥΝΑΡΤΗΣΗΣ|_ΔΙΑΔΙΚΑΣΙΑΣ)?$/.test(first) && !line.includes('←')) { open.length = 0; at = 0; }
+    else if (/^(?:ΤΕΛΟΣ_ΑΝ|ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ|ΜΕΧΡΙΣ_ΟΤΟΥ)$/.test(first)) { if (open[open.length - 1] === 'block') open.pop(); }
+    else if (first === 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ') { shut('case'); shut('select'); }
+    else if (/^ΑΛΛΙΩΣ(?:_ΑΝ)?$/.test(first)) { if (open[open.length - 1] === 'block') open.pop(); at = open.length; open.push('block'); }
+    else if (first === 'ΠΕΡΙΠΤΩΣΗ') { shut('case'); at = open.length; open.push('case'); }
+    const deep = at ?? open.length;
+    if ((first === 'ΑΝ' && last === 'ΤΟΤΕ') || first === 'ΟΣΟ' || first === 'ΓΙΑ' || first === 'ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ') open.push('block');
+    else if (first === 'ΕΠΙΛΕΞΕ') open.push('select');
+    return STEP.repeat(deep) + line;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Python keeps its own spaces: they are its structure. */
+export function tidyPython(source: string): string {
+  const lines = source.replace(/\r/g, '').replace(/\t/g, '    ').split('\n').map((l) => l.trimEnd());
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const out = Math.min(...lines.filter((l) => l.trim()).map((l) => /^ */.exec(l)![0].length));
+  return lines.map((l) => l.slice(Number.isFinite(out) ? out : 0)).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+export const tidyProgram = (source: string, lang: ProgramLang): string => (lang === 'python' ? tidyPython(source) : tidyGlossa(source));
+
+/* ---------- Colours ---------- */
+
+const GLOSSA_WORDS = new Set([
+  'ΑΛΓΟΡΙΘΜΟΣ', 'ΠΡΟΓΡΑΜΜΑ', 'ΣΥΝΑΡΤΗΣΗ', 'ΔΙΑΔΙΚΑΣΙΑ', 'ΣΤΑΘΕΡΕΣ', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΡΧΗ', 'ΤΕΛΟΣ', 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ', 'ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ', 'ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ',
+  'ΑΚΕΡΑΙΕΣ', 'ΑΚΕΡΑΙΑ', 'ΠΡΑΓΜΑΤΙΚΕΣ', 'ΠΡΑΓΜΑΤΙΚΗ', 'ΧΑΡΑΚΤΗΡΕΣ', 'ΧΑΡΑΚΤΗΡΑΣ', 'ΛΟΓΙΚΕΣ', 'ΛΟΓΙΚΗ', 'ΔΕΔΟΜΕΝΑ', 'ΑΠΟΤΕΛΕΣΜΑΤΑ', 'ΑΝΤΙΜΕΤΑΘΕΣΕ',
+  'ΔΙΑΒΑΣΕ', 'ΓΡΑΨΕ', 'ΕΜΦΑΝΙΣΕ', 'ΕΚΤΥΠΩΣΕ', 'ΑΝ', 'ΤΟΤΕ', 'ΑΛΛΙΩΣ', 'ΑΛΛΙΩΣ_ΑΝ', 'ΤΕΛΟΣ_ΑΝ', 'ΕΠΙΛΕΞΕ', 'ΠΕΡΙΠΤΩΣΗ', 'ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ',
+  'ΟΣΟ', 'ΕΠΑΝΑΛΑΒΕ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ', 'ΜΕΧΡΙΣ_ΟΤΟΥ', 'ΓΙΑ', 'ΑΠΟ', 'ΜΕΧΡΙ', 'ΜΕ_ΒΗΜΑ', 'ΚΑΛΕΣΕ', 'ΚΑΙ', 'Η', 'ΟΧΙ', 'DIV', 'MOD', 'ΑΛΗΘΗΣ', 'ΨΕΥΔΗΣ',
+]);
+const PYTHON_WORDS = new Set('and as assert break class continue def del elif else except False finally for from global if import in is lambda None not or pass raise return True try while with yield print input range len int float str list'.split(' '));
+
+export interface Piece { s: string; as?: 'key' | 'text' | 'note' }
+
+/** One line cut into its words of the language, its texts and its remarks. */
+export function piecesOf(line: string, lang: ProgramLang): Piece[] {
+  const cut = lang === 'python' ? /("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(#.*$)|([\p{L}_][\p{L}\p{N}_]*)/gu : /('[^']*'|"[^"]*"|«[^»]*»)|(!.*$)|([\p{L}_][\p{L}\p{N}_]*)/gu;
+  const out: Piece[] = [];
+  const add = (s: string, as?: Piece['as']) => {
+    const last = out[out.length - 1];
+    if (last && last.as === as) last.s += s;
+    else if (s) out.push(as ? { s, as } : { s });
+  };
+  let at = 0;
+  for (const m of line.matchAll(cut)) {
+    add(line.slice(at, m.index));
+    const word = m[3];
+    // A lone «η» is the word OR only when it is written with its accent or as a capital: a variable η stays one.
+    const key = word && (lang === 'python' ? PYTHON_WORDS.has(word) : GLOSSA_WORDS.has(foldWord(word)) && !/^[ηhH]$/.test(word));
+    add(m[0], m[1] ? 'text' : m[2] ? 'note' : key ? 'key' : undefined);
+    at = m.index! + m[0].length;
+  }
+  add(line.slice(at));
+  return out;
+}
+
+/** The words of the language in capitals, as ΓΛΩΣΣΑ is written, everything else as it is. */
+export const loud = (line: string): string =>
+  piecesOf(line, 'glossa').map((p) => (p.as === 'key' ? p.s.replace(/[\p{L}_]+/gu, (w) => { const f = foldWord(w); return f === 'Η' ? 'Ή' : f; }) : p.s)).join('');
+
+/* ---------- Running ---------- */
+
+/** Text on the board that is a whole program, also when it was typed by hand. */
+export function isProgram(text: string): boolean {
+  const lines = text.trim().split('\n');
+  if (lines.length < 3 || !/^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ)$/.test(wordsOf(lines[0])[0] ?? '')) return false;
+  try { parseGlossa(plainForm(text, {}).source); return true; } catch { return false; }
+}
+
+const NUMBERS = [5, 8, 3, 12, 7, 10, 4, 9, 6, 2, 15, 11, 14, 1, 13];
+const WORDS = ['Άννα', 'Νίκος', 'Ελένη', 'Γιώργος', 'Μαρία', 'Πέτρος'];
+const HELPER = 'βοηθητική_τιμή';
+/** What a whole array is filled with when nothing is said; in order for a binary search, which needs it so. */
+const filled = (text: string) => (/δυαδικ/iu.test(text) ? [...NUMBERS.slice(0, 5)].sort((a, b) => a - b) : NUMBERS);
+
+/** What a program is given: single values and whole arrays, by their names as written. */
+export interface Given { numbers?: string[]; list?: string[] }
+
+/**
+ * «Δεδομένα // Α, Ν //», «Αποτελέσματα // … //» and «Αντιμετάθεσε χ, ψ» are the free algorithms'
+ * own; the interpreter gets them as plain commands on the same line of the program.
+ */
+function plainForm(text: string, given: Given): { source: string; lineOf: number[]; data: string[] } {
+  const arrays = new Map<string, number>();
+  for (const m of text.matchAll(/([\p{L}_][\p{L}\p{N}_]*)\s*\[([^\]]*)\]/gu)) arrays.set(foldWord(m[1]), m[2].includes(',') ? 2 : 1);
+  const list = given.list?.length ? given.list : null, size = list?.length ?? 5;
+  const lines: string[] = [], lineOf: number[] = [], data: string[] = [], own = filled(text);
+  const put = (line: string, from: number) => { lines.push(line); lineOf.push(from); };
+  const said = [...(given.numbers ?? [])];
+  text.split('\n').forEach((line, i) => {
+    const names = /^\s*(?:Δεδομ[έε]να|Αποτελ[έε]σματα)\s*(?:\/\/|:)?\s*(.*?)\s*(?:\/\/)?\s*$/iu.exec(line)?.[1].split(/\s*,\s*/).filter(Boolean);
+    const swap = /^\s*Αντιμετ[άα]θεσε\s+(.+?\]|[^\s,]+)\s*,\s*(.+?)\s*$/iu.exec(line);
+    if (swap) {
+      put(`${HELPER} <- ${swap[1]}`, i + 1); put(`${swap[1]} <- ${swap[2]}`, i + 1); put(`${swap[2]} <- ${HELPER}`, i + 1);
+    } else if (names && /^\s*Δεδ/iu.test(line)) {
+      names.forEach((name, k) => {
+        const dims = arrays.get(foldWord(name));
+        if (dims === 2) for (let r = 1; r <= 3; r++) for (let c = 1; c <= 3; c++) put(`${name}[${r}, ${c}] <- ${NUMBERS[(r - 1) * 3 + c - 1]}`, i + 1);
+        else if (dims) for (let r = 1; r <= size; r++) put(`${name}[${r}] <- ${list?.[r - 1] ?? own[r - 1]}`, i + 1);
+        // How many there are, or what is looked for: one that is there.
+        else put(`${name} <- ${arrays.size && /^[NnΝνMmΜμ]$|πλ[ήη]θος/u.test(name) ? ([...arrays.values()].includes(2) ? 3 : size) : said.shift() ?? (arrays.size ? list?.[Math.min(2, size - 1)] ?? own[2] : NUMBERS[k])}`, i + 1);
+        data.push(name);
+      });
+    } else if (names) {
+      const all = names.flatMap((name) => { const d = arrays.get(foldWord(name)); return d === 1 ? Array.from({ length: size }, (_, r) => `${name}[${r + 1}]`) : d ? [] : [name]; });
+      put(all.length ? `Εμφάνισε ${all.join(', ')}` : '', i + 1);
+    } else put(line, i + 1);
+  });
+  return { source: lines.join('\n'), lineOf, data };
+}
+
+export interface ProgramRun { result: GlossaResult; /** What it read, in order. */ input: string[]; /** Names of «Δεδομένα». */ data: string[]; source: string; lineOf: number[] }
+
+/** Runs it with the values given; when it asks for more, with values of our own. Null: it is not a program. */
+export function runProgram(text: string, given: Given = {}): ProgramRun | null {
+  const made = plainForm(text, given), typed = [...(given.numbers ?? []), ...(given.list ?? [])];
+  let words = new Set<string>();
+  try { words = new Set([...(parseGlossa(made.source).find((u) => u.kind === 'program')?.vars ?? [])].filter(([, d]) => d.type === 'ΧΑΡΑΚΤΗΡΑΣ').map(([n]) => n)); } catch (err) {
+    const result = runGlossa(made.source);
+    return result.error ? { result, input: [], ...made } : null;
+  }
+  const lines = made.source.split('\n');
+  let best: ProgramRun | null = null;
+  // A loop that waits for a last value (0, a negative number) gets one after a few others.
+  for (const last of [null, '0', '-1', 'ΤΕΛΟΣ']) {
+    const input = [...typed];
+    let result = runGlossa(made.source, input);
+    for (let n = 0; result.needsInput && n < 60; n++) {
+      const waits = lines[(result.events[result.events.length - 1]?.line ?? 1) - 1] ?? '', name = foldWord(/^\s*\S+\s+([\p{L}\p{N}_]+)/u.exec(waits)?.[1] ?? '');
+      const extra = input.length - typed.length;
+      input.push(last !== null && extra >= Math.max(0, 4 - typed.length) ? last : words.has(name) ? WORDS[extra % WORDS.length] : String(NUMBERS[extra % NUMBERS.length]));
+      result = runGlossa(made.source, input);
+    }
+    const run = { result, input: input.slice(0, result.taken), ...made };
+    if (!result.needsInput && !result.error) return run;
+    best ??= run;
+  }
+  return best;
+}
+
+/** The same program for the ΓΛΩΣΣΑ workbench, with the values it is tried with here. */
+export function labForm(text: string): { code: string; input: string } {
+  return { code: tidyGlossa(plainForm(text, {}).source), input: runProgram(text)?.input.join('\n') || ' ' };
+}
+
+/** The values are told as a Greek or an English class writes them. */
+const number = (v: string, el: boolean) => (el && /^-?\d+\.\d+$/.test(v) ? v.replace('.', ',') : v);
+
+export interface ValueTable { columns: string[]; rows: string[][]; /** What it was given and never changed: «Ν = 5». */ given: string[]; /** Rows left out in the middle. */ skipped: number }
+
+/** «Πίνακας τιμών»: a row for each turn, every value in the order it was given. An array is one column. */
+export function valueTable(run: ProgramRun, el = true, most = 12, columnsMost = 8): ValueTable | null {
+  const written = new Map<string, string>();
+  for (const m of run.source.matchAll(/[\p{L}_][\p{L}\p{N}_]*/gu)) if (!written.has(foldWord(m[0]))) written.set(foldWord(m[0]), m[0]);
+  const steps: Array<{ name: string; v: string }> = [], arrays = new Map<string, Map<string, string>>();
+  let out = 0, setUp = true;
+  for (const e of run.result.events) {
+    if (e.depth !== 1) { out = Math.max(out, e.out); continue; }
+    for (const [key, v] of Object.entries(e.set)) {
+      const cell = /^(.+)\[(.+)\]$/.exec(key);
+      if (cell) {
+        const a = arrays.get(cell[1]) ?? arrays.set(cell[1], new Map()).get(cell[1])!;
+        a.set(cell[2], number(v, el));
+        const row = [...a].sort(([p], [q]) => { const [x, y] = [p, q].map((s) => s.split(',').map(Number)); return x[0] - y[0] || (x[1] ?? 0) - (y[1] ?? 0); }).map(([, x]) => x), list = row.join(row.some((x) => x.includes(',')) ? '; ' : ', ');
+        const last = steps[steps.length - 1];
+        // The array being filled, or two cells changing places, is one step of it.
+        if (last?.name === cell[1]) last.v = list; else steps.push({ name: cell[1], v: list });
+      } else if (key !== foldWord(HELPER)) steps.push({ name: key, v: number(v, el) });
+    }
+    if (Object.keys(e.set).length) setUp = false;
+    for (; out < e.out; out++) steps.push({ name: '', v: run.result.output[out].split(' ').map((v) => number(v, el)).join(' ') });
+  }
+  if (setUp && !steps.length) return null;
+  const writes = steps.some((s) => !s.name), once = (n: string) => steps.filter((s) => s.name === n).length === 1;
+  let names = [...new Set(steps.map((s) => s.name))].filter(Boolean);
+  const given: string[] = [], tell = (n: string) => { const i = steps.findIndex((s) => s.name === n); given.push(`${written.get(n) ?? n} = ${steps[i].v}`); steps.splice(i, 1); names = names.filter((x) => x !== n); };
+  // What stays as it was given needs no column of its own.
+  for (const n of run.data.map(foldWord)) if (names.length > 1 && names.includes(n) && once(n)) tell(n);
+  if (!names.length || names.length + (writes ? 1 : 0) > columnsMost) return null;
+  const laid = (order: string[]): string[][] => {
+    const rows: string[][] = [];
+    let at = Infinity;
+    for (const s of steps) {
+      const col = s.name ? order.indexOf(s.name) : order.length;
+      if (col <= at) rows.push(Array(order.length + (writes ? 1 : 0)).fill(''));
+      rows[rows.length - 1][col] = s.v;
+      at = col;
+    }
+    return rows;
+  };
+  // The order of the columns that leaves a turn of the loop on one row, what «Για» counts with in front as in the book.
+  const counts = [...new Set([...run.source.matchAll(/^\s*Για\s+([\p{L}\p{N}_]+)/gimu)].map((m) => foldWord(m[1])))].filter((n) => names.includes(n));
+  let best = names, rows = laid(names), least = Infinity;
+  if (names.length <= 6) for (const order of orders(names)) { const r = laid(order), cost = r.length + (counts.every((n, i) => order[i] === n) ? 0 : 1.5); if (cost < least) { rows = r; best = order; least = cost; } }
+  const skipped = Math.max(0, rows.length - most), first = most - 3;
+  const shown = skipped ? [...rows.slice(0, first), Array(rows[0].length).fill('…') as string[], ...rows.slice(-2)] : rows;
+  return { columns: [...best.map((n) => written.get(n) ?? n), ...(writes ? [el ? 'Έξοδος' : 'Output'] : [])], rows: shown, given, skipped };
+}
+
+function orders(names: string[]): string[][] {
+  return names.length < 2 ? [names] : names.flatMap((n, i) => orders([...names.slice(0, i), ...names.slice(i + 1)]).map((rest) => [n, ...rest]));
+}
+
+/* ---------- One loop written as another ---------- */
+
+const FOR = /^(\s*)(?:Για)\s+(\S+)\s+(?:από|απο)\s+(.+?)\s+(?:μέχρι|μεχρι)\s+(.+?)(?:\s+με[_ ]β[ήη]μα\s+(.+?))?\s*$/iu;
+const WHILE = /^(\s*)(?:Όσο|Οσο)\s+(.+?)\s+(?:επανάλαβε|επαναλαβε)\s*$/iu;
+
+/** The line that closes what opens at `from`. */
+function endOf(lines: string[], from: number): number {
+  let deep = 0;
+  for (let i = from; i < lines.length; i++) {
+    const first = wordsOf(lines[i])[0];
+    if (first === 'ΟΣΟ' || first === 'ΓΙΑ' || first === 'ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ') deep++;
+    if ((first === 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ' || first === 'ΜΕΧΡΙΣ_ΟΤΟΥ') && --deep === 0) return i;
+  }
+  return -1;
+}
+
+const AGAINST: Record<string, string> = { '<': '>=', '<=': '>', '≤': '>', '>': '<=', '>=': '<', '≥': '<', '=': '<>', '<>': '=', '≠': '=' };
+/** The opposite of a condition: a plain comparison turned round, anything else with όχι in front. */
+const opposite = (c: string): string => {
+  const m = /^([^<>=≤≥≠]+?)\s*(<=|>=|<>|[<>=≤≥≠])\s*([^<>=≤≥≠]+)$/u.exec(c.trim());
+  return m && !/(?<![\p{L}_])(?:και|ή|η|όχι|οχι)(?![\p{L}_])/iu.test(c) ? `${m[1]} ${AGAINST[m[2]]} ${m[3]}` : `όχι (${c.trim()})`;
+};
+
+/** Every «Για» as «Όσο» (`while`), or every «Για» and «Όσο» as «Αρχή_επανάληψης … Μέχρις_ότου» (`until`). Null: there is none. */
+export function withLoop(source: string, as: 'while' | 'until'): string | null {
+  const capitals = /^\s*ΠΡΟΓΡΑΜΜΑ/u.test(source), out = source.split('\n');
+  let done = false;
+  for (let i = 0; i < out.length; i++) {
+    const f = FOR.exec(out[i]);
+    if (!f) continue;
+    const end = endOf(out, i), step = f[5] ?? '1';
+    // The step says which way it counts; one that is not a number does not.
+    if (end < 0 || !/^-?\d+(?:\.\d+)?$/.test(step)) return null;
+    const down = step.startsWith('-');
+    out.splice(end, 1, `${f[2]} ← ${f[2]} ${down ? '-' : '+'} ${step.replace('-', '')}`, 'Τέλος_επανάληψης');
+    out.splice(i, 1, `${f[2]} ← ${f[3]}`, `Όσο ${f[2]} ${down ? '>=' : '<='} ${f[4]} επανάλαβε`);
+    done = true;
+  }
+  if (as === 'until') {
+    for (let i = 0; i < out.length; i++) {
+      const w = WHILE.exec(out[i]);
+      if (!w) continue;
+      const end = endOf(out, i);
+      if (end < 0) return null;
+      // It starts from a number the condition holds for: the first turn is sure, and no «Αν» is needed around it.
+      const c = /^([\p{L}\p{N}_]+)\s*(<=|>=|<|>)\s*(-?\d+)$/u.exec(w[2]), from = c && new RegExp(`^\\s*${c[1]} ← (-?\\d+)\\s*$`, 'u').exec(out[i - 1] ?? '')?.[1];
+      const sure = c && from !== undefined && from !== null && (c[2] === '<=' ? +from <= +c[3] : c[2] === '>=' ? +from >= +c[3] : c[2] === '<' ? +from < +c[3] : +from > +c[3]);
+      out.splice(end, 1, `Μέχρις_ότου ${opposite(w[2])}`, ...(sure ? [] : ['Τέλος_αν']));
+      out.splice(i, 1, ...(sure ? [] : [`Αν ${w[2]} τότε`]), 'Αρχή_επανάληψης');
+      done = true;
+    }
+  }
+  return done ? tidyGlossa((capitals ? out.map(loud) : out).join('\n')) : null;
+}

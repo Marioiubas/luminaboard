@@ -139,3 +139,22 @@ is made of simple parts, so it shows an idea, not a realistic scene.
 - `shared/diagram/names.ts` — the parts a drawing names, read from its layout; hiding, showing, pointing, checking.
   `server/ai/partsRule.ts` — the same by voice, at once.
 - Tests: `tests/phase23.test.ts`; browser check `p23-living` (plot, sliders, linked edit, voice set/sweep).
+
+## Programs on the board
+
+A text element with `code` (`glossa` or `python`) is a program: fixed-width letters, its steps set in, the words of the
+language in colour, never broken into other lines.
+
+- **Written at once, without the AI** (`server/ai/programs.ts`, `readyPrograms.ts`): the classic algorithms (sums, average,
+  largest, bubble sort, searches, Euclid, factorial, …) as ψευδογλώσσα, as a whole ΓΛΩΣΣΑ program or in Python; the form of each
+  command; short lists such as the criteria of an algorithm; definitions; an array, a stack or a queue as cells.
+- **Written by the AI** (`write_program`): anything else. ψευδογλώσσα and ΓΛΩΣΣΑ are run by the app before the class sees them;
+  a program that stops is written once more with its error. If it still stops, the teacher alone is told to check it.
+- **About the program on the slide**: "run it", "what will it show", "how many times does the loop run", "the table of values",
+  "with Όσο instead of Για", "change 100 to 50" are answered by running or changing it (`shared/lab/program.ts`), so the values
+  are the program's own. Python is not run.
+- **By touch**: choosing a program shows Run, Table of values and Laboratory (it opens in the ΓΛΩΣΣΑ workbench, beside it).
+  The pencil opens it for typing: Enter is a new line, Tab sets a line in, a touch outside keeps it.
+
+The live lesson's panel keeps its size on every screen, so on a large one it stands higher on the slide. `seePanel` measures it
+before each command, and nothing is written behind it. In the workbench the letters grow with the card.

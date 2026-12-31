@@ -54,6 +54,7 @@ import {
   findOpenSpot,
   responseToPlainText,
   takenSpace,
+  seePanel,
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize, wrapTextToWidth } from '../utils/canvasRenderer';
 import { aboutTheCard, besideACard, around, besideOrAboutIt, underColumn, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
@@ -254,7 +255,8 @@ import { PlanStrip } from './plan/PlanStrip';
 import { planByVoice } from './plan/voice';
 import { pilotLink } from '../utils/pilot';
 import type { GroupsWish } from './groups/GroupsModal';
-import { drawnBounds, getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
+import { codeSize, drawnBounds, getElementBounds, STICKY_PAPER, wordBoxes } from '../utils/canvasRenderer';
+import { labForm } from '@shared/lab/program';
 import { textWithWord, wordPlaces } from '@shared/boardWords';
 import { arrangeLines, pointsIn, rowSaid, textToArrange, type LineAct, type NoteAct } from '@shared/textLines';
 import { seenLength } from '@shared/diagram/bounds';
@@ -2686,6 +2688,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
 
   runVoiceActionRef.current = (result: VoiceCommandResult) => {
     const id = result.id;
+    // What is behind the live panel depends on the screen: nothing is written there.
+    const slideBox = document.querySelector('[data-board-surface]')?.getBoundingClientRect(), panelBox = document.querySelector('[data-live-panel]')?.getBoundingClientRect();
+    seePanel(slideBox?.width && panelBox && panelBox.left < slideBox.left + slideBox.width * 0.2 && panelBox.bottom > slideBox.bottom - 60 ? ((panelBox.top - slideBox.top) / slideBox.width) * BOARD_WIDTH : null);
     const a = result.action;
     const pageIds = roomState.pages.map((p) => p.id);
     const here = currentPage.id;
@@ -2913,7 +2918,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
       const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) || isExact(spec) ? 'clean' : 'sketch';
       const middle = { x: BOARD_WIDTH / 2, y: BOARD_HEIGHT / 2 };
-      const wanted = a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
+      // The table of values of a program: in the middle of the room at its side.
+      const program = a.near ? onSlide().find((el) => el.id === a.near && el.kind === 'text' && el.code) : undefined, side = program && getElementBounds(program);
+      const wanted = side && side.x + side.w < BOARD_WIDTH * 0.7 ? { x: (side.x + side.w + BOARD_WIDTH) / 2, y: side.y + 320 } : a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
       const byCard = [760, 660, 560, 480].map((most) => Math.min(1.35, most / layout.width, 680 / layout.height)).filter((scale, i, all) => scale >= 0.45 && all.indexOf(scale) === i).map((scale) => ({ scale, at: byTheCard(layout.width * scale + 24, layout.height * scale + 24) })).find((s) => s.at);
       const here_ = byCard?.at ? { x: byCard.at.x + 12, y: byCard.at.y + 12, scale: byCard.scale } : placeDrawing(layout, onSlide(), wanted);
       const at = here_ ?? placeDrawing(layout, [], middle)!;
@@ -3030,6 +3037,32 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
+        if (a.code) {
+          const old = a.elementId ? findElement(a.elementId) : undefined, title = text.split('\n')[0].trim(), note = a.teacherNote ?? title;
+          if (old?.kind === 'text') {
+            // Changed where it stands: a little smaller when it has more lines than there is room for.
+            const others = onSlide().filter((el) => el.id !== old.id).map(getElementBounds), free = (px: number) => { const s = codeSize(text, px); return old.y + s.h < BOARD_HEIGHT - 16 && old.x + s.w < BOARD_WIDTH - 16 && !others.some((b) => b.x < old.x + s.w && b.x + b.w > old.x && b.y < old.y + s.h && b.y + b.h > old.y); };
+            const px = [old.fontSize, 28, 26, 24, 22, 20, 18].find((n) => n <= old.fontSize && free(n)) ?? old.fontSize;
+            put({ ...old, text, code: a.code, fontSize: px });
+            return done(t('Changed the program'), () => put(old), note, old.id);
+          }
+          const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
+          if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
+          // Its lines are never broken: the largest letters in which all of it has a place. Beside another program, no larger than that one.
+          const by = a.near ? onSlide().find((el): el is TextElement => el.id === a.near && el.kind === 'text') : undefined;
+          const sizes = (a.size === 'small' ? [22, 20, 18] : a.size === 'large' ? [38, 34, 30, 26, 22] : [32, 30, 28, 26, 24, 22, 20]).filter((px) => !by || px <= Math.max(20, by.fontSize));
+          const place = (find: (w: number, h: number) => { x: number; y: number } | null) => { for (const px of sizes) { const s = codeSize(text, px), at = find(s.w + 24, s.h + 12); if (at) return { px, at }; } return null; };
+          // With nothing said about its place it starts at the left: its table of values and what it shows have the other half.
+          const free_ = !a.near && !a.position && !labCards.length && !overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
+          const open_ = (w: number, h: number) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true), left_ = free_ ? place((w, h) => { const at = open_(w, h); return at && at.x < 200 ? at : null; }) : null;
+          const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null);
+          const spot = here_ ?? place((w, h) => findOpenSpot([], w, h, { x: 60, y: 84 }, true)) ?? { px: 18, at: { x: 60, y: 60 } };
+          const dark = currentPage?.background === 'chalkboard';
+          const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: spot.at.x, y: spot.at.y, text, code: a.code, color: a.color ? voiceColor(a.color) || activeColor : dark ? '#ffffff' : '#0f172a', fontSize: spot.px, fontWeight: 'normal', createdAt: Date.now() };
+          const undo = putNew([element], Boolean(here_), title);
+          wroteAt(element.id, Boolean(here_));
+          return done(t('Wrote the program'), undo, here_ || a.teacherNote ? note : ON_NEW, element.id);
+        }
         const answer = a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : '';
         const told = answer || (text.length > 70 ? `${text.slice(0, 70)}…` : text);
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
@@ -5645,6 +5678,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
               onInstrumentChange={setInstrument}
               onEditMath={(element) => setFormulaEditing(element)}
               onPlotMath={plotMath}
+              onProgram={(element, how) => {
+                // The same as said out loud: worked out by running it, on the server.
+                if (how !== 'lab') return sendVoiceCommand(how === 'run' ? 'τρέξε το πρόγραμμα' : 'κάνε τον πίνακα τιμών');
+                openLab('glossa', { task: 'own', ...labForm(element.text), ran: false, at: -1, breaks: '' }, true);
+              }}
               onEditDiagram={(element) => setDiagramEditing(element)}
               onEditSketch={editSketchImage}
               onLaserMove={(point: Point | null) =>

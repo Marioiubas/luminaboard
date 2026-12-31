@@ -1,5 +1,6 @@
 import { shownPrims } from '@shared/diagram/names';
 import { wordPlaces } from '@shared/boardWords';
+import { piecesOf, type ProgramLang } from '@shared/lab/program';
 import { seenLength } from '@shared/diagram/bounds';
 import { diagramBounds, drawDiagramElement, type RichLineDrawer } from './diagramRenderer';
 import { formulaEms } from './formulaSize';
@@ -575,8 +576,63 @@ const diagramRichLine: RichLineDrawer = (ctx, line, place, fontSize, color, bold
   ctx.fillText(plain, at.x, at.y + fontSize * 0.7);
 };
 
+/** A program: letters of one width, so that its lines stand under each other as they were set in. */
+const CODE_FONT = '"JetBrains Mono", ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace';
+/** How wide one of its letters is, for a letter height of 1. */
+export const CODE_EM = 0.6;
+const codeFont = (px: number, bold = false) => `${bold ? 600 : 500} ${px}px ${CODE_FONT}`;
+export const codeSize = (text: string, px: number): { w: number; h: number } => {
+  const lines = text.split('\n');
+  return { w: Math.max(...lines.map((l) => l.length), 4) * px * CODE_EM, h: lines.length * px * 1.32 };
+};
+
+let codeLetters: Promise<unknown> | true | null = null;
+/** The canvas does not wait for a font by itself: once it is here, the board is drawn again. */
+function whenCodeLetters(onLoad?: () => void): void {
+  if (codeLetters === true || typeof document === 'undefined' || !document.fonts) return;
+  codeLetters ??= Promise.all([500, 600].map((w) => document.fonts.load(`${w} 24px "JetBrains Mono"`, 'Αλγόριθμος abc 123'))).catch(() => undefined).then(() => { codeLetters = true; });
+  if (onLoad) void codeLetters.then(onLoad);
+}
+
+const lightOf = (hex: string): number | null => { const m = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(hex); return m ? (0.3 * parseInt(m[1], 16) + 0.59 * parseInt(m[2], 16) + 0.11 * parseInt(m[3], 16)) / 255 : null; };
+const isGrey = (hex: string): boolean => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) < 48; };
+/** In plain ink its words have their own colours, on white paper and on a dark board; in a colour that was asked for, all of it has that one. */
+function codeColours(ink: string): { key: string; text: string; note: string } {
+  const light = lightOf(ink);
+  if (light !== null && isGrey(ink) && light < 0.35) return { key: '#1d4ed8', text: '#15803d', note: '#64748b' };
+  if (light !== null && isGrey(ink) && light > 0.8) return { key: '#93c5fd', text: '#86efac', note: '#cbd5e1' };
+  return { key: ink, text: ink, note: ink };
+}
+
+function drawCode(ctx: CanvasRenderingContext2D, item: TextElement, lang: ProgramLang, onLoad?: () => void): void {
+  whenCodeLetters(onLoad);
+  const px = item.fontSize, cell = px * CODE_EM, colours = codeColours(item.color);
+  ctx.textBaseline = 'top';
+  item.text.split('\n').forEach((line, row) => {
+    let col = 0;
+    for (const piece of piecesOf(line, lang)) {
+      ctx.fillStyle = piece.as ? colours[piece.as] : item.color;
+      ctx.font = codeFont(px, piece.as === 'key' || item.fontWeight === 'bold');
+      // Signs the font may lack (←, ≤) come from another one, with another width: each starts at its own place.
+      for (const part of piece.s.split(/([^\p{L}\p{N}\p{M} -~]+)/u)) {
+        // «>=» stays the two signs that are typed: these letters would draw them as one.
+        const signs = /[^\p{L}\p{N}\p{M}\s]{2}/u.test(part) ? [...part] : [part];
+        for (const s of signs) {
+          if (s.trim()) ctx.fillText(s, item.x + col * cell, item.y + row * px * 1.32);
+          col += s.length;
+        }
+      }
+    }
+  });
+}
+
 function drawText(ctx: CanvasRenderingContext2D, item: TextElement, onLoad?: () => void): void {
   ctx.save();
+  if (item.code) {
+    drawCode(ctx, item, item.code, onLoad);
+    ctx.restore();
+    return;
+  }
   ctx.font = `${item.fontWeight === 'bold' ? '700' : '500'} ${item.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
   ctx.textBaseline = 'top';
   const lines = item.text.split('\n');
@@ -725,7 +781,10 @@ export async function preloadMathImages(elements: BoardElement[]): Promise<void>
         jobs.push(loadRichLine(ctx, p.text, item, p.c || el.color || '#1e293b'));
       }
     }
-    if (el.kind === 'text' && ctx) {
+    if (el.kind === 'text' && el.code) {
+      whenCodeLetters();
+      if (codeLetters && codeLetters !== true) jobs.push(codeLetters.then(() => undefined));
+    } else if (el.kind === 'text' && ctx) {
       const color = el.boxColor ? (el.color && el.color !== '#ffffff' ? el.color : (STICKY_PAPER[el.boxColor] || STICKY_PAPER.amber).ink) : el.color;
       for (const line of el.text.split('\n')) if (lineHasMath(line)) jobs.push(loadRichLine(ctx, line, el, color));
     }
@@ -858,6 +917,7 @@ export function mathBoxSize(el: MathElement): { w: number; h: number } {
 /** Where one word of a text really is, measured in the letters it is drawn with. */
 export function wordBoxes(el: TextElement, said: string): SelectionRect[] {
   const ctx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (el.code) return wordPlaces(el.text, said).map((p) => ({ x: el.x + p.start * el.fontSize * CODE_EM, y: el.y + p.line * el.fontSize * 1.32, w: (p.end - p.start) * el.fontSize * CODE_EM, h: el.fontSize * 1.1 }));
   if (!ctx) return [];
   ctx.font = `${el.fontWeight === 'bold' ? '700' : '500'} ${el.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
   const lines = el.text.split('\n'), pad = el.boxColor ? STICKY_PADDING : 0, step = el.fontSize * 1.32;
@@ -870,7 +930,7 @@ export function wordBoxes(el: TextElement, said: string): SelectionRect[] {
 
 /** The same as getElementBounds, but as wide as the letters really are: for a frame or a line drawn close around them. */
 export function drawnBounds(el: BoardElement): SelectionRect {
-  const b = getElementBounds(el), ctx = el.kind !== 'text' || el.boxColor || typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  const b = getElementBounds(el), ctx = el.kind !== 'text' || el.boxColor || el.code || typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
   if (!ctx || el.kind !== 'text' || el.text.split('\n').some(lineHasMath)) return b;
   ctx.font = `${el.fontWeight === 'bold' ? '700' : '500'} ${el.fontSize}px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif`;
   return { ...b, w: Math.max(...el.text.split('\n').map((l) => ctx.measureText(l).width)) };
@@ -903,6 +963,7 @@ export function getElementBounds(el: BoardElement): SelectionRect {
   }
   if (el.kind === 'math') return { x: el.x, y: el.y, ...mathBoxSize(el) };
   if (el.kind === 'diagram') return diagramBounds(el);
+  if (el.code) return { x: el.x, y: el.y, ...codeSize(el.text, el.fontSize) };
   const lines = el.text.split('\n');
   const maxLen = Math.max(...lines.map(seenLength), 4);
   const textW = maxLen * el.fontSize * 0.56;
@@ -972,7 +1033,7 @@ export function extractTextInRect(elements: BoardElement[], rect?: SelectionRect
         x: el.x,
         y: el.y,
         text: el.text,
-        approxW: Math.max(...lines.map(seenLength), 4) * el.fontSize * 0.56,
+        approxW: el.code ? codeSize(el.text, el.fontSize).w : Math.max(...lines.map(seenLength), 4) * el.fontSize * 0.56,
         approxH: lines.length * el.fontSize * 1.32,
       });
     } else if (el.kind === 'diagram') {

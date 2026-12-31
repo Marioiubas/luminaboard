@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { RoomState, VoiceAction } from '../shared/types';
+import { isProgram, labForm, piecesOf, runProgram, tidyProgram, valueTable, withLoop } from '../shared/lab/program';
+import { runGlossa } from '../shared/lab/glossa';
+import { commandForm, everyReady, readyProgram, written } from '../server/ai/readyPrograms';
+import { solvedByProgram, writeProgram } from '../server/ai/programs';
+import { instantAction } from '../server/ai/voiceCommandEngine';
+import { setJsonAIForTests } from '../server/ai/providerRunner';
+import { stressRoom } from './benchmarks/stressIntents';
+
+const SUM = 'Αλγόριθμος Άθροισμα\n   Σ ← 0\n   Για i από 1 μέχρι 100\n      Σ ← Σ + i\n   Τέλος_επανάληψης\n   Εμφάνισε Σ\nΤέλος Άθροισμα';
+/** An informatics class, with this program on the slide. */
+const room = (program = '', subject = 'Πληροφορική'): RoomState => {
+  const r = stressRoom() as RoomState, page = r.pages.find((p) => p.id === r.currentPageId)!;
+  Object.assign(r, { subject, language: 'el', pinnedWidgets: [] });
+  page.elements = program ? [{ id: 'p1', kind: 'text', x: 60, y: 84, text: program, code: 'glossa', color: '#0f172a', fontSize: 28, createdAt: 1 }] : [];
+  return r;
+};
+const say = (text: string, r = room()): VoiceAction | null => instantAction(text, r).action as VoiceAction | null;
+
+test('every ready program runs, as an algorithm and as a program', () => {
+  assert.ok(everyReady().length > 20);
+  for (const ready of everyReady()) for (const form of ['algorithm', 'program'] as const) {
+    const { text } = written(ready, form), run = runProgram(text);
+    assert.ok(run && isProgram(text), text);
+    assert.equal(run.result.error ?? null, null, `${text}\n${run.result.error?.message}`);
+    assert.ok(run.result.output.length || /Αποτελέσματα|Δεδομένα/i.test(text), text);
+    assert.equal(tidyProgram(text, 'glossa'), text, 'written as it is tidied');
+  }
+});
+
+test('a program is written with its steps set in and its own signs', () => {
+  assert.equal(tidyProgram('Αλγόριθμος Άθροισμα\nΣ <- 0\nΓια i από 1 μέχρι 100\nΣ <- Σ + i\nΤέλος επανάληψης\nΕμφάνισε Σ\nΤέλος Άθροισμα', 'glossa'), SUM);
+  assert.deepEqual(piecesOf("Εμφάνισε 'Για' ! σχόλιο", 'glossa').filter((p) => p.as).map((p) => [p.s.trim(), p.as]), [['Εμφάνισε', 'key'], ["'Για'", 'text'], ['! σχόλιο', 'note']]);
+});
+
+test('the table of values and the output are what the program really does', () => {
+  const run = runProgram(SUM)!, table = valueTable(run)!;
+  assert.deepEqual(run.result.output, ['5050']);
+  assert.deepEqual(table.rows.slice(-1)[0].filter(Boolean), ['100', '5050', '5050']);
+  for (const as of ['while', 'until'] as const) assert.deepEqual(runProgram(withLoop(SUM, as)!)!.result.output, ['5050']);
+  const { code, input } = labForm(written(everyReady().find((p) => /φυσαλ/i.test(written(p, 'algorithm').text))!, 'algorithm').text);
+  assert.equal(runGlossa(code, input.trim().split(/\s+/)).error ?? null, null);
+});
+
+test('algorithms, commands and facts of informatics are written at once', () => {
+  for (const [said, wanted] of [
+    ['γράψε έναν αλγόριθμο που βρίσκει το άθροισμα των αριθμών από το 1 ως το 100', /Για i από 1 μέχρι 100/],
+    ['γράψε τον αλγόριθμο της φυσαλίδας', /Για j από Ν μέχρι i με_βήμα -1/], ['δείξε την ταξινόμηση φυσαλίδας', /Φυσαλίδα/],
+    ['γράψε τον αλγόριθμο της σειριακής αναζήτησης', /βρέθηκε = ψευδής/],
+    ['γράψε τη σύνταξη της Αν', /^Αν συνθήκη τότε\n {3}εντολές_1\nΑλλιώς/], ['γράψε τη δομή επανάληψης Για', /^Για μεταβλητή/],
+    ['γράψε for i in range(10)', /^for i in range\(10\)$/], ['γράψε print hello world σε python', /^print\("hello world"\)$/],
+  ] as const) {
+    const a = say(said);
+    assert.equal(a?.kind, 'write_on_board', said);
+    assert.match(a!.text!, wanted, said);
+    assert.ok(a!.code, said);
+  }
+  for (const [said, wanted] of [
+    ['γράψε τα κριτήρια ενός αλγορίθμου', /Περατότητα/], ['γράψε τους τύπους δεδομένων της ΓΛΩΣΣΑΣ', /Ακέραιος/],
+    ['γράψε τι είναι η μεταβλητή', /^Μεταβλητή: /], ['γράψε τον ορισμό της στοίβας', /LIFO/],
+  ] as const) assert.match(say(said)?.text ?? '', wanted, said);
+  assert.match(say('πόσο κάνει 17 div 5')?.reply ?? '', /= 3/);
+  assert.match(say('πόσο κάνει 17 mod 5')?.reply ?? '', /= 2/);
+  assert.equal(say('σχεδίασε έναν πίνακα με πέντε θέσεις και τιμές 3, 8, 1, 9, 4')?.kind, 'organise');
+  assert.equal(say('σχεδίασε μια στοίβα με τα στοιχεία 5, 7, 2')?.diagram?.spec.type, 'table');
+});
+
+test('what is asked about the program on the slide is answered from running it', () => {
+  const r = room(SUM);
+  assert.match(say('τι θα εμφανίσει ο αλγόριθμος', r)?.reply ?? '', /5050/);
+  assert.match(say('πόσες φορές θα εκτελεστεί η επανάληψη', r)?.reply ?? '', /100 φορές/);
+  assert.equal(say('κάνε τον πίνακα τιμών', r)?.near, 'p1');
+  // Each value under its own variable, also in a row that starts with an empty cell.
+  const bubble = say('κάνε τον πίνακα τιμών για 5, 8, 3', room(readyProgram('φυσαλιδασ', 'algorithm')!.text))!.diagram!.spec as unknown as { head: string[]; rows: string[][] };
+  const at = (name: string) => bubble.rows.map((row) => row[bubble.head.indexOf(name)]).filter(Boolean);
+  assert.deepEqual([at('i'), at('j'), at('temp')], [['2', '3'], ['3', '2', '3'], ['8', '5']]);
+  assert.deepEqual([at('Α').slice(-1), at('Έξοδος')], [['3, 5, 8'], ['3 5 8']]);
+  for (const said of ['γράψε τον αλγόριθμο με Όσο αντί για Για', 'κάν’ το με Όσο']) assert.match(say(said, r)?.text ?? '', /i ← 1\n {3}Όσο i <= 100/, said);
+  assert.match(say('γράψε τον αλγόριθμο σε python', r)?.text ?? '', /for i in range\(1, 101\)/);
+  const changed = say('άλλαξε το 100 σε 50', r);
+  assert.equal(changed?.elementId, 'p1');
+  assert.equal(changed?.text, SUM.replace('100', '50'));
+  assert.deepEqual([say('σβήσε τον αλγόριθμο', r)?.kind, say('κάνε τον αλγόριθμο κόκκινο', r)?.color], ['delete_element', 'red']);
+  assert.match(say('τρέξε το πρόγραμμα')?.reply ?? '', /no program/i);
+});
+
+test('a command said in words is written as a program writes it, and an expression is worked out', () => {
+  for (const [said, wanted] of [
+    ['γράψε i παίρνει την τιμή i συν 1', 'i ← i + 1'], ['γράψε το σίγμα παίρνει την τιμή μηδέν', 'Σ ← 0'], ['γράψε χ mod 2 ίσον 0', 'χ mod 2 = 0'],
+    ['γράψε την εντολή εκχώρησης', 'μεταβλητή ← έκφραση'],
+  ]) assert.deepEqual([say(said)?.text, say(said)?.code], [wanted, 'glossa'], said);
+  for (const said of ['γράψε ο Γιάννης παίρνει βραβείο', 'γράψε το νερό γίνεται πάγος']) assert.equal(say(said)?.code, undefined, said);
+  assert.match(say('πόσο κάνει 7 div 2 συν 3')?.reply ?? '', /→ 6$/);
+  assert.match(say('τι τιμή έχει η παράσταση 5 > 3 και 2 = 4')?.reply ?? '', /ΨΕΥΔΗΣ$/);
+  assert.match(say('γράψε ένα παράδειγμα με την Όσο')?.text ?? '', /Όσο z <> 0/);
+  assert.match(say('γράψε το σε python', room(SUM))?.text ?? '', /^total = 0/);
+  assert.match(say('κάνε τον αλγόριθμο πρόγραμμα', room(SUM))?.text ?? '', /^ΠΡΟΓΡΑΜΜΑ/);
+  const syntax = room('Για μεταβλητή από τιμή_1 μέχρι τιμή_2 με_βήμα β\n   εντολές\nΤέλος_επανάληψης');
+  assert.match(say('γράψε ένα παράδειγμα από κάτω', syntax)?.text ?? '', /Για i από 1 μέχρι 10/);
+});
+
+test('headings and everyday words stay words', () => {
+  for (const said of ['γράψε Ταξινόμηση φυσαλίδας', 'γράψε Δομή Επανάληψης', 'γράψε Αλγόριθμοι', 'γράψε στοίβα', 'γράψε αν', 'γράψε Πρόγραμμα εκδρομής', 'γράψε τη λέξη αλγόριθμος']) {
+    const a = say(said);
+    assert.equal(a?.kind, 'write_on_board', said);
+    assert.ok(!a!.code && !a!.text!.includes('\n'), said);
+  }
+  for (const said of ['γράψε το πρόγραμμα του μαθήματος', 'γράψε το πρόγραμμα της ημέρας']) assert.notEqual(say(said)?.kind, 'write_program', said);
+  assert.equal(readyProgram('τον καιρό', 'algorithm'), null);
+  assert.equal(commandForm('μορφή συνάρτησης', 'algorithm', false), null);
+});
+
+test('a program written by the AI is run, and written again when it stops', async () => {
+  const asked: string[] = [];
+  const replies = [['Αλγόριθμος Δοκιμή', 'Διάβασε χ', 'Αν χ > 0 τότε', 'Εμφάνισε χ', 'Τέλος Δοκιμή'], ['Αλγόριθμος Δοκιμή', 'Διάβασε χ', 'Αν χ > 0 τότε', 'Εμφάνισε χ', 'Τέλος_αν', 'Τέλος Δοκιμή']];
+  setJsonAIForTests(async (req) => { asked.push(req.userPrompt); return { raw: { lines: replies[asked.length - 1], reply: '' } } as never; });
+  try {
+    const out = await writeProgram({ kind: 'write_program', text: 'διαβάζει έναν αριθμό και τον εμφανίζει αν είναι θετικός' }, room());
+    assert.equal(asked.length, 2);
+    assert.match(asked[1], /does not run/);
+    assert.equal(out.text, 'Αλγόριθμος Δοκιμή\n   Διάβασε χ\n   Αν χ > 0 τότε\n      Εμφάνισε χ\n   Τέλος_αν\nΤέλος Δοκιμή');
+    assert.equal(out.teacherNote, undefined);
+  } finally { setJsonAIForTests(null); }
+});
+
+test('an exercise of informatics is solved with a program, one of physics is not', () => {
+  assert.ok(solvedByProgram('Να γραφεί αλγόριθμος που διαβάζει 10 βαθμούς', room()));
+  assert.ok(solvedByProgram('Να διαβάζει έναν αριθμό και να εμφανίζει το διπλάσιό του', room()));
+  assert.ok(!solvedByProgram('Σώμα μάζας 2 kg κινείται με ταχύτητα 3 m/s', room('', 'Φυσική')));
+});

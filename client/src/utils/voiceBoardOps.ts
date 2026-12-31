@@ -4,7 +4,8 @@ import { readingOrder } from '@shared/readingOrder';
 import { VOICE_COLOR_HEX } from '@shared/voiceTools';
 import { seenLength } from '@shared/diagram/bounds';
 import { brokenAt } from '@shared/textLines';
-import { PANEL_RIGHT } from './boardComposer';
+import { tidyProgram } from '@shared/lab/program';
+import { PANEL_RIGHT, UNDER_PANEL } from './boardComposer';
 import { paragraphs, writtenSize } from './voiceBoard';
 
 /**
@@ -61,7 +62,7 @@ export function nudged(box: Box, way: NonNullable<VoiceAction['nudge']>, others:
 }
 
 /** Where the live panel begins, at the left of the slide. */
-const LOWEST = 776;
+const LOWEST = () => UNDER_PANEL.y - 4;
 
 const SIZE_FACTOR: Record<NonNullable<VoiceAction['size']>, number> = {
   bigger: 1.35,
@@ -95,11 +96,11 @@ export function restyleElement<T extends BoardElement>(el: T, box: Box, opts: { 
     next = { ...next, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
   } else if (next.kind === 'image' || next.kind === 'diagram') {
     // Never larger than the slide, nor with its last lines behind the live panel at the bottom left.
-    const most = Math.max(1, Math.min((BOARD_WIDTH - 60) / next.width, (LOWEST - 24) / next.height));
+    const most = Math.max(1, Math.min((BOARD_WIDTH - 60) / next.width, (LOWEST() - 24) / next.height));
     const w = Math.round(next.width * Math.min(f, most));
     const h = Math.round(next.height * Math.min(f, most));
     const x = Math.round(Math.max(24, Math.min(BOARD_WIDTH - 24 - w, cx - w / 2)));
-    const lowest = x < PANEL_RIGHT ? (f > 1 ? LOWEST : Math.max(LOWEST, box.y + box.h)) : BOARD_HEIGHT - 24;
+    const lowest = x < PANEL_RIGHT ? (f > 1 ? LOWEST() : Math.max(LOWEST(), box.y + box.h)) : BOARD_HEIGHT - 24;
     next = { ...next, width: w, height: h, x, y: Math.round(Math.max(24, Math.min(lowest - h, cy - h / 2))) };
   } else if (next.kind === 'stroke') {
     next = { ...next, points: next.points.map((p) => scaleAround(p.x, p.y)), width: Math.max(1, next.width * f) };
@@ -110,6 +111,8 @@ export function restyleElement<T extends BoardElement>(el: T, box: Box, opts: { 
 /** New words for a text or sticky note (other items keep theirs), in lines about as long as the old ones and never past the edge of the board. Returns null when it can't. */
 export function retextElement<T extends BoardElement>(el: T, text: string, wide?: number): T | null {
   if (el.kind !== 'text') return null;
+  // A program keeps its lines, however long.
+  if (el.code) return { ...el, text: tidyProgram(text, el.code) } as T;
   // A list told in one breath: each point on a line of its own, as it was.
   if (!text.includes('\n')) text = text.replace(/\s+(?=[•▪‣]\s)/g, '\n').split('\n').flatMap(paragraphs).join('\n') || text;
   const longest = (t: string) => Math.max(...t.split('\n').map(seenLength)), was = longest(el.text), now = longest(text);
@@ -212,7 +215,7 @@ export function partAt(elements: BoardElement[], position: NonNullable<VoiceActi
 export function spotInPart(part: Box, taken: Box[], w: number, h: number): Point | null {
   const inside = taken.filter((b) => b.h < BOARD_HEIGHT * 0.7 && b.w < BOARD_WIDTH * 0.95 && b.x < part.x + part.w && b.x + b.w > part.x && b.y < part.y + part.h && b.y + b.h > part.y);
   // The left foot of the slide is under the lesson panel.
-  const end = part.x < PANEL_RIGHT ? Math.min(part.y + part.h, 770) : part.y + part.h, y = Math.max(part.y, ...inside.map((b) => b.y + b.h + 18));
+  const end = part.x < PANEL_RIGHT ? Math.min(part.y + part.h, UNDER_PANEL.y - 10) : part.y + part.h, y = Math.max(part.y, ...inside.map((b) => b.y + b.h + 18));
   return w <= part.w && y + h <= end ? { x: Math.round(part.x), y: Math.round(y) } : null;
 }
 

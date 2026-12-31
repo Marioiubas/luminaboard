@@ -33,6 +33,7 @@ export const SLOW_TOOL_KINDS = new Set<string>([
   'lesson_handout',
   'similar_exercise',
   'solve_steps',
+  'write_program',
   'lesson_summary',
   'group_stickies',
   'give_hint',
