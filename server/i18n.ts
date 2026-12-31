@@ -361,6 +361,8 @@ const EL_EXACT: Record<string, string> = {
   'Which slide number?': 'Ποιος αριθμός διαφάνειας;',
   'What should I write?': 'Τι να γράψω;',
   'How long should the timer run?': 'Για πόση ώρα να μετρήσει το χρονόμετρο;',
+  'How much time should I add?': 'Πόσο χρόνο να προσθέσω;',
+  'What should I do with the raised hands?': 'Τι να κάνω με τα σηκωμένα χέρια;',
   'Whose work should I show?': 'Ποιανού τη δουλειά να δείξω;',
   'Too many commands at once. Try again in a moment.': 'Πάρα πολλές εντολές μαζί. Δοκιμάστε ξανά σε λίγο.',
   'Without an AI key I know: next slide, new slide, timer, undo, write …':

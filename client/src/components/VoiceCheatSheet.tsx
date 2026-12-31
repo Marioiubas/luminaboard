@@ -133,7 +133,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
     examples: [
       { say: t('Lumina, start a scoreboard for three teams'), does: t('The whole class sees it. Then “give 2 points to team A”, “a point for every team”, “add a team”, “who is winning?”, “close the scoreboard”'), tryable: true },
       { say: t('Lumina, how many days until Easter?'), does: t('Also “how many weeks until 30 May?”, “what day is 25 March?”'), tryable: true },
-      { say: t('Lumina, start a five minute timer'), does: t('Class timer. Also “two more minutes”, “how much time is left?”, “stop the timer”'), tryable: true },
+      { say: t('Lumina, start a five minute timer'), does: t('Also “for one and a half minutes”, “two more minutes”, “pause the timer”, “how much time is left?”'), tryable: true },
+      { say: t('Lumina, pick the next raised hand'), does: t('The student is told it is their turn. Also “who has a hand up?”, “lower all hands”'), tryable: true },
       { say: t('Lumina, who is here?'), does: t('Also “who is lost?”, “how many students are here?”, “what time is it?”'), tryable: true },
       { say: t('Lumina, group the sticky notes'), does: t('Sorts stickies by theme') },
       { say: t('Lumina, cover the sticky notes'), does: t('Then mix them up and say “show the next one”: a quick quiz. Also “how many sticky notes are there”') },
@@ -142,7 +143,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, share this with the class'), does: t('Sends what’s open to students') },
       { say: t('Lumina, ask the class which force is bigger, A or B'), does: t('Starts a poll (asks “yes” first)') },
       { say: t('Lumina, give Maria the chalk'), does: t('Lets one student write on the board') },
-      { say: t('Lumina, lock the room'), does: t('Also exam mode, pause the timer, let students in') },
+      { say: t('Lumina, lock the room'), does: t('Also exam mode, let students in') },
       { say: t('Lumina, pick someone at random'), does: t('Or “someone who got it wrong”, “someone who hasn’t answered”'), tryable: true },
       { say: t('Lumina, split the class into groups of three'), does: t('Random groups on a new slide') },
       { say: t('Lumina, tell the students they have two minutes left'), does: t('A banner on every student’s screen') },
@@ -163,6 +164,8 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
   {
     title: t('Fixing things'),
     examples: [
+      { say: t('Lumina, what can I say?'), does: t('Opens this list') },
+      { say: t('Lumina, go back two slides'), does: t('Stops at the first slide') },
       { say: t('Lumina, close'), does: t('Closes the open quiz or window') },
       { say: t('Lumina, undo'), does: t('Takes back the last voice action; “do it again” brings it back'), tryable: true },
       { say: t('Lumina, undo the last three'), does: t('Takes several steps back at once') },

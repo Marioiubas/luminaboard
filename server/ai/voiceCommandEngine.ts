@@ -14,6 +14,7 @@ import { slideRule, wordRule } from './slideRule';
 import { placedWriting } from './placedWriting';
 import { fractionsSaid, quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
+import { adjustTimer, timerRule } from './timerRule';
 import { oneText } from './oneText';
 import { organiseStep, wantsOrganised } from './organiseStep';
 import { studyRule } from './spokenFormula';
@@ -203,7 +204,7 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (/^zoom in( a (bit|little))?$|^(make it|make the board) bigger$/.test(t)) return { kind: 'zoom_view', zoom: 'in' };
   if (/^zoom out( a (bit|little))?$|^(make it|make the board) smaller$/.test(t)) return { kind: 'zoom_view', zoom: 'out' };
   if (/^(zoom to fit|fit (the )?(slide|board|page)|show (me )?the (whole|entire|full) (slide|board|page)|reset (the )?zoom|zoom (all the way )?out (to|until i see|and show) (the )?(whole|entire|full) (slide|board|page))$/.test(t)) return { kind: 'zoom_view', zoom: 'fit' };
-  if (/^(clear|reset)( all| everyone'?s?| the)? (signals|hands|traffic lights)$|^(clear|reset) (all )?(the )?students'? signals$/.test(t)) return { kind: 'clear_signals' };
+  if (/^(clear|reset)( all| everyone'?s?| the)? (signals|traffic lights)$|^(clear|reset) (all )?(the )?students'? signals$/.test(t)) return { kind: 'clear_signals' };
   if (/^(clear|wipe|erase|clean)( (the|this))? (board|slide|page|whiteboard)( clean)?$|^(clear|wipe) everything$/.test(t)) return { kind: 'clear_board' };
 
   if (/^((go|move|skip) (on )?to )?(the )?next (slide|page|one)$|^next$|^(go )?forward( one slide)?$/.test(t)) {
@@ -486,37 +487,6 @@ export interface VoicePlanResult {
 }
 
 type AIRaw = Record<string, unknown>;
-
-/**
- * «δώσε τους άλλα δύο λεπτά», "one more minute", «κόψε ένα λεπτό»: changes the timer that is on.
- * With none on, "two more minutes" starts one of two minutes.
- */
-export function adjustTimer(text: string, room: Pick<RoomState, 'classTimer'>): VoiceAction | null {
-  const t = foldedWithDigits(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const n = '(\\d+(?:\\.\\d+)?|ενα|μισο|one|a|half a)';
-  const unit = '(λεπτ\\S*|δευτερ\\S*|minutes?|mins?|seconds?|secs?)';
-  const more =
-    new RegExp(`^(?:(?:δωσε|βαλε|προσθεσε|κανε)(?: τουσ| μασ| στα παιδια)? )?(?:αλλα|αλλο|ακομα|ακομη) ${n} ${unit}(?: στο χρονομετρο| στον χρονο)?$`).exec(t) ||
-    new RegExp(`^(?:(?:δωσε|βαλε|προσθεσε)(?: τουσ| μασ| στα παιδια)? )${n} ${unit} (?:ακομα|ακομη|παραπανω|επιπλεον)$`).exec(t) ||
-    new RegExp(`^προσθεσε ${n} ${unit}(?: στο χρονομετρο| στον χρονο)?$`).exec(t) ||
-    new RegExp(`^(?:(?:give|allow) (?:them|us|everyone) |add )?${n} (?:more|extra) ${unit}(?: (?:to|on) the timer)?$`).exec(t) ||
-    new RegExp(`^(?:give (?:them|us|everyone) another|add) ${n} ${unit}(?: (?:to|on) the timer)?$`).exec(t);
-  const less = more
-    ? null
-    : new RegExp(`^(?:κοψε|βγαλε|αφαιρεσε) ${n} ${unit}(?: απο το χρονομετρο| απο τον χρονο)?$`).exec(t) ||
-      new RegExp(`^(?:take|cut) (?:off )?${n} ${unit}(?: off)?(?: (?:from |off )?the timer)?$`).exec(t);
-  const m = more || less;
-  if (!m) return null;
-  const amount = /^\d/.test(m[1]) ? Number(m[1]) : /μισο|half/.test(m[1]) ? 0.5 : 1;
-  const seconds = Math.round(/^(?:δευτ|sec)/.test(m[2]) ? amount : amount * 60);
-  const timer = room.classTimer;
-  const left = !timer ? 0 : timer.running && timer.endsAt ? Math.max(0, Math.round((timer.endsAt - Date.now()) / 1000)) : timer.remainingSeconds;
-  if (less) {
-    if (!left) return { kind: 'none', reply: 'No timer is running.' };
-    return left - seconds < 1 ? { kind: 'stop_timer' } : { kind: 'start_timer', seconds: left - seconds };
-  }
-  return { kind: 'start_timer', seconds: Math.min(left + seconds, 3 * 3600) };
-}
 
 /**
  * «απάντησα στη Μαρία», «η ερώτηση του Νίκου απαντήθηκε», "I answered Maria": ticks off that
@@ -1167,7 +1137,7 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
     const step = calculate({ kind: 'calculate', expr: sum.expr, onBoard: sum.onBoard }, room);
     if (step.kind !== 'none') return { action: step };
   }
-  const timer = adjustTimer(text, room);
+  const timer = adjustTimer(text, room) ?? timerRule(text);
   if (timer) return { action: timer };
   // «Κρύψε τα ονόματα», «το 3 είναι ο πυρήνας»: the names on a drawing.
   const named = needsPlanner(text) || pointed.lab ? null : partsRule(text, room, pointed);

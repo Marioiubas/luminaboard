@@ -6,7 +6,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build
+RUN npm run build && node scripts/build-server.mjs --warm
 
 # ---- Stage 2: Minimal production runtime ----
 FROM node:24-slim AS runner
@@ -16,11 +16,13 @@ ENV NODE_ENV=production
 ENV PORT=3001
 ENV DATA_DIR=/data
 ENV TRUST_PROXY=true
+ENV NODE_COMPILE_CACHE=/app/server-dist/.cache
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && mkdir -p /data && chown -R node:node /data
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder --chown=node:node /app/server-dist ./server-dist
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/shared ./shared
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
@@ -34,4 +36,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
 
 # Run node directly (not via npm) so SIGTERM reaches the server: it saves rooms and
 # uploads pending changes to the cloud database before the container stops.
-CMD ["node", "--import", "tsx", "server/index.ts"]
+# One file, already compiled: a container that was asleep answers sooner. The sources are there for `npm start`.
+CMD ["node", "server-dist/index.mjs"]

@@ -61,7 +61,8 @@ const liveSettings = () => ({
 async function startServer(port, env = {}) {
   const dataDir = env.DATA_DIR || tmp('data');
   if (!env.DATA_DIR) onExit(() => fs.rmSync(dataDir, { recursive: true, force: true }));
-  const proc = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
+  // run.cjs builds the one file the real site runs; a check started alone uses the sources.
+  const proc = spawn(process.execPath, process.env.E2E_BUNDLE ? ['server-dist/index.mjs'] : ['--import', 'tsx', 'server/index.ts'], {
     cwd: ROOT,
     env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: '', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '', GEMINI_LIVE_KEY: '', ALLOWED_ORIGINS: '', ...env, DATA_DIR: dataDir, PORT: String(port) },
   });

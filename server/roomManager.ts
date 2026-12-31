@@ -154,6 +154,10 @@ function roomFromRow(row: ReturnType<typeof luminaDb.loadAllRooms>[number]): Int
 }
 
 /** A classroom is written this long after its last change… */
+/** As long as the longest one a teacher can ask for. */
+const TIMER_MAX_S = 3 * 3600;
+/** How long a raised hand waits for a student who lost the connection. */
+const HAND_KEPT_MS = 5 * 60_000;
 const SAVE_DELAY_MS = 300;
 /** …but never later than this after the first unsaved one, however steadily changes come. */
 const SAVE_MAX_WAIT_MS = 1000;
@@ -625,6 +629,8 @@ class RoomManager {
     const existing = internal.state.students.find((s) => s.clientId === clientId);
     if (existing) {
       if (studentId) existing.studentId = studentId;
+      // A hand stays up through a short break of the network, not until the next lesson.
+      if (existing.handAt && !existing.online && now - existing.lastActiveAt > HAND_KEPT_MS) delete existing.handAt;
       existing.name = name.trim() || existing.name;
       existing.online = true;
       existing.lastActiveAt = now;
@@ -706,6 +712,40 @@ class RoomManager {
     }
     this.scheduleSave(code);
     return { students: internal.state.students, cleared };
+  }
+
+  /** The student's own hand. A second press keeps the place in the queue. */
+  raiseHand(code: string, clientId: string, up: boolean): StudentPresence[] | undefined {
+    const internal = this.getInternalRoom(code), student = internal?.state.students.find((s) => s.clientId === clientId);
+    if (!internal || !student || Boolean(student.handAt) === up) return undefined;
+    if (up) {
+      // Two in the same millisecond still have an order.
+      student.handAt = Math.max(Date.now(), ...internal.state.students.map((s) => (s.handAt ?? 0) + 1));
+    } else delete student.handAt;
+    student.lastActiveAt = Date.now();
+    this.scheduleSave(code);
+    return internal.state.students;
+  }
+
+  /** The teacher lowers one hand, or all (null). */
+  lowerHands(code: string, clientId: string | null): StudentPresence[] | undefined {
+    const internal = this.getInternalRoom(code);
+    const up = internal?.state.students.filter((s) => s.handAt && (clientId === null || s.clientId === clientId));
+    if (!internal || !up?.length) return undefined;
+    for (const s of up) delete s.handAt;
+    this.scheduleSave(code);
+    return internal.state.students;
+  }
+
+  restoreHands(code: string, hands: Array<{ clientId: string; at: number }>): StudentPresence[] | undefined {
+    const internal = this.getInternalRoom(code);
+    if (!internal) return undefined;
+    for (const { clientId, at } of hands) {
+      const s = internal.state.students.find((x) => x.clientId === clientId);
+      if (s && at > 0 && at <= Date.now() + 1000) s.handAt = at;
+    }
+    this.scheduleSave(code);
+    return internal.state.students;
   }
 
   updateStudentPulse(code: string, clientId: string, pulse: PulseStatus): StudentPresence[] | undefined {
@@ -1775,21 +1815,41 @@ class RoomManager {
     code: string,
     label: string,
     durationSeconds: number,
-    autoStart = true
+    autoStart = true,
+    was: { endsAt?: number | null; remainingSeconds?: number } = {}
   ): ClassTimerState | undefined {
     const room = this.getRoom(code);
     if (!room) return undefined;
-    const clampedSec = Math.max(10, Math.min(3600, Math.round(durationSeconds || 60)));
+    const clampedSec = Math.max(1, Math.min(TIMER_MAX_S, Math.round(durationSeconds || 60)));
     const timer: ClassTimerState = {
       label: label.trim() || 'Activity Timer',
       durationSeconds: clampedSec,
-      remainingSeconds: clampedSec,
+      remainingSeconds: was.remainingSeconds == null ? clampedSec : Math.max(0, Math.min(TIMER_MAX_S, Math.round(was.remainingSeconds))),
       running: autoStart,
-      endsAt: autoStart ? Date.now() + clampedSec * 1000 : null,
+      // Its old deadline, also when that has passed meanwhile: then the time is up.
+      endsAt: !autoStart ? null : was.endsAt ? Math.min(was.endsAt, Date.now() + TIMER_MAX_S * 1000) : Date.now() + clampedSec * 1000,
     };
     room.classTimer = timer;
     this.scheduleSave(code);
     return timer;
+  }
+
+  /** More or less time on the timer that is on. It keeps its name and stays paused or running. */
+  adjustClassTimer(code: string, seconds: number, exact = false): ClassTimerState | undefined {
+    const room = this.getRoom(code), cur = room?.classTimer, now = Date.now();
+    if (!room || !cur) return undefined;
+    const by = Math.round(seconds), most = TIMER_MAX_S;
+    if (cur.running && cur.endsAt) {
+      // Time added after "time's up" counts from now; taking a change back lands on the old deadline.
+      const from = exact || by < 0 ? cur.endsAt : Math.max(cur.endsAt, now);
+      const endsAt = Math.min(from + by * 1000, now + most * 1000), left = Math.max(0, Math.ceil((endsAt - now) / 1000));
+      room.classTimer = { ...cur, endsAt, remainingSeconds: left, durationSeconds: Math.max(1, left, Math.min(most, cur.durationSeconds + by)) };
+    } else {
+      const left = Math.max(0, Math.min(most, cur.remainingSeconds + by));
+      room.classTimer = { ...cur, remainingSeconds: left, durationSeconds: Math.max(1, left, Math.min(most, cur.durationSeconds + by)) };
+    }
+    this.scheduleSave(code);
+    return room.classTimer;
   }
 
   toggleClassTimer(code: string, running: boolean): ClassTimerState | null | undefined {

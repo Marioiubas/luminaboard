@@ -83,13 +83,14 @@ test('asked-for content goes to the planner, words to copy are copied', () => {
 });
 
 test('more or less time changes the timer that is on', async () => {
-  const { adjustTimer } = await import('../server/ai/voiceCommandEngine');
+  const { adjustTimer } = await import('../server/ai/timerRule');
   const on = { classTimer: { label: '', durationSeconds: 600, running: true, endsAt: Date.now() + 300_000, remainingSeconds: 300 } } as never;
   const off = { classTimer: null } as never;
   const secs = (t: string, room: never) => (adjustTimer(t, room) as { seconds?: number } | null)?.seconds;
-  assert.equal(secs('δώσε τους άλλα δύο λεπτά', on), 420);
-  assert.equal(secs('two more minutes', on), 420);
-  assert.equal(secs('κόψε ένα λεπτό', on), 240);
+  assert.deepEqual(adjustTimer('δώσε τους άλλα δύο λεπτά', on), { kind: 'adjust_timer', seconds: 120 });
+  assert.equal(secs('two more minutes', on), 120);
+  assert.equal(secs('add one and a half minutes', on), 90);
+  assert.equal(secs('κόψε ένα λεπτό', on), -60);
   assert.equal(secs('άλλα δύο λεπτά', off), 120);
   assert.equal(adjustTimer('κόψε δέκα λεπτά', on)?.kind, 'stop_timer');
   assert.equal(adjustTimer('δώσε τους άλλα δύο παραδείγματα', on), null);

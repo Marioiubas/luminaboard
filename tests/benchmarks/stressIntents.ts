@@ -33,8 +33,8 @@ const c = (say: string, want: string, args?: Record<string, unknown>, ctx?: Voic
  * no votes, and Maria has asked a question.
  */
 const CONTEXT: StressCase[] = [
-  c('δώσε τους άλλα δύο λεπτά', 'start_timer', { seconds: (v: unknown) => typeof v === 'number' && v > 600 && v <= 720 }),
-  c('κόψε ένα λεπτό από τον χρόνο', 'start_timer', { seconds: (v: unknown) => typeof v === 'number' && v > 400 && v < 545 }),
+  c('δώσε τους άλλα δύο λεπτά', 'adjust_timer', { seconds: 120 }),
+  c('κόψε ένα λεπτό από τον χρόνο', 'adjust_timer', { seconds: -60 }),
   c('πόση ώρα έμεινε', 'answer', { reply: /λεπτ|:/ }),
   c('πάγωσε τον χρόνο', 'pause_timer'),
   c('πόσοι ψήφισαν ναι', 'answer'),
@@ -250,7 +250,7 @@ export const STRESS: StressCase[] = [
   ...g('questions', [
     ['τι λέγαμε για την ενέργεια', 'answer|none'],
     ['σε ποια διαφάνεια είμαστε', 'answer'],
-    ['τι μπορείς να κάνεις', 'none|answer'],
+    ['τι μπορείς να κάνεις', 'none|answer|show_commands'],
     ['με ακούς', 'answer|none'],
   ]),
   ...g('english', [

@@ -1,3 +1,4 @@
+import { raisedHands } from '../../shared/hands';
 import { describeExact, plainTitle, isExact } from '../../shared/diagram/exact';
 import { cardsHere, describeCard } from './cardRule';
 import { GRADE_NAMES } from '../../shared/books';
@@ -228,6 +229,8 @@ export function buildVoiceContext(
   const online = room.students.filter((s) => s.online);
   lines.push(online.length ? `Students connected (${online.length}): ${online.slice(0, 60).map((s) => s.name).join(', ')}` : 'Students connected: none.');
   const lost = online.filter((s) => s.pulse !== 'following');
+  const hands = raisedHands(room.students);
+  if (hands.length) lines.push(`Raised hands, first come first: ${hands.slice(0, 30).map((s) => s.name).join(', ')}`);
   if (lost.length) lines.push(`Students signalling trouble: ${lost.map((s) => `${s.name} (${s.pulse === 'lost' ? 'lost' : 'slow down'})`).join(', ')}`);
   if (room.waitingStudents.length) lines.push(`Waiting to be let in: ${room.waitingStudents.map((s) => s.name).join(', ')}`);
   lines.push(
@@ -382,6 +385,11 @@ export function resolveVoiceStep(step: VoiceAction, room: RoomState, ctx: VoiceB
   if (step.kind === 'zoom_view' && step.zoom !== 'focus') return { ...step, target: undefined, elementId: undefined };
   if (step.kind === 'give_chalk' || step.kind === 'message_student') {
     const who = closestName(step.studentName || '', room.students.filter((s) => s.online));
+    if (!who) return { kind: 'none', reply: `No student called “${step.studentName}” is connected.` };
+    return { ...step, studentName: who.name, studentClientId: who.clientId };
+  }
+  if (step.kind === 'raised_hands' && step.studentName) {
+    const who = closestName(step.studentName, room.students.filter((s) => s.online));
     if (!who) return { kind: 'none', reply: `No student called “${step.studentName}” is connected.` };
     return { ...step, studentName: who.name, studentClientId: who.clientId };
   }

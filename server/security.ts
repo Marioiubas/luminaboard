@@ -4,7 +4,7 @@ import { AIBudgetExceededError, AIRunContext, runWithAIContext } from './aiConte
 import type { NextFunction, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
-import net from 'node:net';
+import net, { isIP } from 'node:net';
 import type { AuthUser, RtcConfigResponse } from '../shared/types';
 import { getEnvAIStatus } from './ai/providerRunner';
 
@@ -128,6 +128,16 @@ function hasValidProxySecret(headers: IncomingHttpHeaders): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * On Render every request comes through Cloudflare, then through a machine of Render's own, and
+ * X-Forwarded-For ends with that machine: counted by it, all schools would be one visitor. Cloudflare
+ * writes the visitor's address in a header of its own and lets nobody else write it.
+ */
+function edgeClientIp(headers: IncomingHttpHeaders): string | undefined {
+  const ip = process.env.RENDER ? headers['cf-connecting-ip'] : undefined;
+  return typeof ip === 'string' && isIP(ip.trim()) ? ip.trim() : undefined;
+}
+
 /** Several servers: the visitor's address, as the server that passed the request on saw it. */
 const callers = new WeakMap<IncomingMessage, string>();
 export const setCaller = (req: IncomingMessage, ip: string): void => void callers.set(req, ip);
@@ -154,13 +164,15 @@ export function getClientIp(req: Request): string {
     const forwarded = firstForwardedFor(req.headers['x-forwarded-for']);
     if (forwarded) return forwarded;
   }
-  return req.ip || req.socket?.remoteAddress || 'unknown';
+  return edgeClientIp(req.headers) || req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
 /** Client IP for raw WebSocket upgrades (browsers connect straight to the backend host). */
 export function getUpgradeClientIp(req: IncomingMessage): string {
   const passed = callers.get(req);
   if (passed) return passed;
+  const edge = edgeClientIp(req.headers);
+  if (edge) return edge;
   if (isTrustProxyEnabled()) {
     // The platform load balancer appends the address it saw as the last entry
     const forwarded = lastForwardedFor(req.headers['x-forwarded-for']);

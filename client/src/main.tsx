@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import 'katex/dist/katex.min.css';
 import App from './App';
 import { SavedNotice } from './components/SavedNotice';
+import { ServerWaking } from './components/ServerWaking';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { installErrorReporting } from './utils/errorReporting';
 import { installLanguageHeader } from './i18n';
@@ -16,6 +17,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <AppErrorBoundary>
       <App />
       <SavedNotice />
+      <ServerWaking />
     </AppErrorBoundary>
   </React.StrictMode>
 );

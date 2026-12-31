@@ -138,6 +138,13 @@ interface SlideWatch {
 }
 const SLIDES_TOGETHER_MS = 1200;
 const REALTIME_AUTO_KEY = 'lumina.realtimeAuto';
+/** «1 λεπτό και 30 δευτ.»: a length of time as the messages say it. */
+function lengthWords(sec: number): string {
+  const min = Math.floor(sec / 60), rest = sec % 60;
+  const minutes = min === 1 ? t('1 min') : t('{n} min', { n: min });
+  return !min ? t('{n} sec', { n: sec }) : rest ? `${minutes} ${t('{n} sec', { n: rest })}` : minutes;
+}
+
 function realtimeAutoOn(): boolean {
   try {
     return window.localStorage.getItem(REALTIME_AUTO_KEY) !== '0';
@@ -170,6 +177,10 @@ import { RecapHomeworkModal } from './RecapHomeworkModal';
 import { StudyPackModal } from './StudyPackModal';
 import { ClusterApplyHere, StickyClusterPanel } from './StickyClusterPanel';
 import { TeacherToolbar } from './TeacherToolbar';
+import type { ClassTimerState } from '@shared/types';
+import { NetworkFull } from './NetworkFull';
+import { RaisedHands } from './RaisedHands';
+import { raisedHands } from '@shared/hands';
 import { CaptureResult, WhiteboardCanvas, WhiteboardCanvasHandle } from './WhiteboardCanvas';
 import { ArtifactOverlayModal } from './artifacts/ArtifactOverlayModal';
 import {
@@ -265,6 +276,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   const {
     roomState,
     connected,
+    networkFull,
+    retryNow,
     offlineChanges,
     refusedChanges,
     error,
@@ -2521,6 +2534,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     );
   }
 
+  if (networkFull && !roomState) return <NetworkFull onRetry={retryNow} onExit={onExit} />;
+
   if (!roomState || !currentPage) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -2533,6 +2548,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   }
 
   const onlineStudents = roomState.students.filter((s) => s.online);
+  const hands = raisedHands(roomState.students);
   const strugglingCount = onlineStudents.filter((s) => s.pulse !== 'following').length;
   const unresolvedPins = roomState.confusionPins.filter(
     (p) => !p.resolved && p.pageId === currentPage.id
@@ -2644,6 +2660,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     const a = result.action;
     const pageIds = roomState.pages.map((p) => p.id);
     const here = currentPage.id;
+    /** The timer as it was, with its own deadline. When that has passed meanwhile, its time is up. */
+    const timerBack = (was: ClassTimerState) => send({ type: 'timer:set', label: was.label, durationSeconds: was.durationSeconds, autoStart: was.running, endsAt: was.endsAt, remainingSeconds: was.remainingSeconds });
     /** `touched`: the item this step added or changed, which "it" means in the next command. */
     const done = (title: string, undo?: () => void, detail?: string, touched?: string) => completeVoiceToast(id, title, undo, detail, touched);
     const info = (title: string, detail?: string) => patchVoiceToast(id, { status: 'info', title, detail });
@@ -3388,19 +3406,27 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'start_timer': {
         const sec = a.seconds || 60;
         const prev = roomState.classTimer;
-        const label = sec % 60 === 0 ? (sec === 60 ? t('1 min') : t('{n} min', { n: sec / 60 })) : t('{n} sec', { n: sec });
+        const label = lengthWords(sec);
         send({ type: 'timer:set', label: t('{label} timer', { label }), durationSeconds: sec, autoStart: true });
-        return done(t('Started a {label} timer', { label }), () => {
-          if (prev) send({ type: 'timer:set', label: prev.label, durationSeconds: prev.remainingSeconds, autoStart: prev.running });
-          else send({ type: 'timer:clear' });
-        });
+        return done(t('Started a {label} timer', { label }), () => (prev ? timerBack(prev) : send({ type: 'timer:clear' })));
+      }
+      case 'adjust_timer': {
+        const sec = a.seconds || 0, prev = roomState.classTimer;
+        if (!prev) return info(t('No timer is running'));
+        if (!sec) return info(t('How much time should I add?'));
+        send({ type: 'timer:adjust', seconds: sec });
+        const label = lengthWords(Math.abs(sec));
+        return done(sec > 0 ? t('Added {label}', { label }) : t('Took off {label}', { label }), () => {
+          // Paused or started meanwhile: that stays, only the time is taken back.
+          if (roomStateRef.current?.classTimer?.running === prev.running) timerBack(prev);
+          else send({ type: 'timer:adjust', seconds: -sec, exact: true });
+        }, prev.running ? undefined : t('The timer is still paused.'));
       }
       case 'stop_timer': {
         const prev = roomState.classTimer;
         if (!prev) return info(t('No timer is running'));
         send({ type: 'timer:clear' });
-        const left = prev.endsAt ? Math.max(1, Math.round((prev.endsAt - Date.now()) / 1000)) : prev.remainingSeconds;
-        return done(t('Stopped the timer'), () => send({ type: 'timer:set', label: prev.label, durationSeconds: left, autoStart: prev.running }));
+        return done(t('Stopped the timer'), () => timerBack(prev));
       }
       case 'scoreboard': {
         const old = roomState.scoreboard, lang = getLang();
@@ -3944,7 +3970,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const run = a.kind === 'resume_timer';
         if (timer.running === run) return info(run ? t('The timer is already running') : t('The timer is already paused'));
         send({ type: 'timer:toggle', running: run });
-        return done(run ? t('The timer is running again') : t('Paused the timer'), () => send({ type: 'timer:toggle', running: !run }));
+        return done(run ? t('The timer is running again') : t('Paused the timer'), () => (run ? timerBack(timer) : send({ type: 'timer:toggle', running: true })));
       }
       // ---------- Lesson content ----------
       case 'make_interactive': {
@@ -4467,6 +4493,24 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           done(t('Sent to {name}', { name: st.name }), undefined, text);
         });
       }
+      case 'raised_hands': {
+        const queue = raisedHands(roomState.students);
+        if (a.studentName && !a.studentClientId) return info(a.reply || t('That student isn’t connected'));
+        if (!queue.length) return info(t('No hands are up'));
+        const of = a.studentClientId ? queue.filter((s) => s.clientId === a.studentClientId) : a.handAct === 'lower' ? queue : queue.slice(0, 1);
+        if (!of.length) return info(t('{name} has no hand up', { name: a.studentName || '' }));
+        const up = () => send({ type: 'hand:restore', hands: of.map((s) => ({ clientId: s.clientId, at: s.handAt! })) });
+        if (a.handAct === 'lower') {
+          send({ type: 'hand:lower', clientId: a.studentClientId ?? null });
+          return done(tn(of.length, 'Lowered {n} hand', 'Lowered {n} hands'), up, of.map((s) => s.name).join(', '));
+        }
+        send({ type: 'hand:lower', clientId: of[0].clientId, call: true });
+        const next = queue.filter((s) => s !== of[0]).slice(0, 3).map((s) => s.name);
+        return done(t('{name} has the floor', { name: of[0].name }), up, next.length ? t('Then: {names}', { names: next.join(', ') }) : t('No other hands are up'));
+      }
+      case 'show_commands':
+        setCheatSheetOpen(true);
+        return done(t('Opened the list of commands'), () => setCheatSheetOpen(false));
       case 'clear_signals': {
         const lost = roomState.students.filter((x) => x.online && x.pulse !== 'following');
         if (!lost.length) return info(t('Everyone is already following'));
@@ -5382,8 +5426,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       <div className="relative flex-1 flex min-h-0 overflow-hidden">
         <div className="flex-1 relative flex flex-col min-w-0">
           {/* Lightweight Contextual Top-Left Badges (Only when Chalk or Confusion Pins exist) */}
-          {(chalkStudent || unresolvedPins.length > 0) && (
+          {networkFull && <NetworkFull strip onRetry={retryNow} />}
+          {(chalkStudent || unresolvedPins.length > 0 || hands.length > 0) && (
             <div className="absolute top-3 left-3 z-30 flex items-center gap-2">
+              <RaisedHands hands={hands} send={send} />
               {chalkStudent && (
                 <button
                   type="button"
@@ -5415,18 +5461,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 timer={roomState.classTimer}
                 role="teacher"
                 onToggle={(running) => send({ type: 'timer:toggle', running })}
-                onAddMinute={() => {
-                  const baseRem =
-                    roomState.classTimer?.running && roomState.classTimer.endsAt
-                      ? Math.max(0, Math.ceil((roomState.classTimer.endsAt - Date.now()) / 1000))
-                      : roomState.classTimer?.remainingSeconds || 0;
-                  send({
-                    type: 'timer:set',
-                    label: roomState.classTimer?.label || 'Focus Timer',
-                    durationSeconds: baseRem + 60,
-                    autoStart: true,
-                  });
-                }}
+                onAddMinute={() => send({ type: 'timer:adjust', seconds: 60 })}
                 onClear={() => send({ type: 'timer:clear' })}
               />
             </div>

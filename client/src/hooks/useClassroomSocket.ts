@@ -15,6 +15,7 @@ import {
   QuickTestResult,
   UserRole,
   VoiceCommandResult,
+  NETWORK_FULL,
 } from '@shared/types';
 import { ACK_WAIT_MS, type ActionAckResult } from '@shared/actionAck';
 import { OperationTracker } from '../runtime/operations';
@@ -115,6 +116,9 @@ export function useClassroomSocket({
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The server would not take one more connection from this network. */
+  const [networkFull, setNetworkFull] = useState(false);
+  const retryRef = useRef<() => void>(() => undefined);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
   const [liveStrokes, setLiveStrokes] = useState<Record<string, StrokeElement>>({});
   const [laser, setLaser] = useState<LiveLaserState | null>(null);
@@ -302,7 +306,6 @@ export function useClassroomSocket({
         );
 
       ws.onopen = () => {
-        attempt = 0;
         keepAlive.opened();
         setConnected(true);
         setError(null);
@@ -319,6 +322,9 @@ export function useClassroomSocket({
 
         keepAlive.heard(msg.type);
         if (msg.type === 'pong') return;
+        // Only now is it sure that this connection stays.
+        attempt = 0;
+        setNetworkFull(false);
         if (msg.type.startsWith('rt:')) {
           realtimeListenersRef.current.forEach((fn) => fn(msg as RealtimeServerMessage));
           return;
@@ -766,8 +772,10 @@ export function useClassroomSocket({
           resting = true;
           return;
         }
+        setNetworkFull(ev.code === NETWORK_FULL);
         // 1012: the server is being replaced. Give the new one a moment to take the last changes.
-        const delay = ev.code === 1012 ? 2500 : Math.min(4000, 600 + attempt * 500);
+        // A full network: a whole class waits, so not all at the same moment.
+        const delay = ev.code === 1012 ? 2500 : ev.code === NETWORK_FULL ? 5000 + Math.random() * 5000 : Math.min(4000, 600 + attempt * 500);
         attempt += 1;
         reconnectTimerRef.current = window.setTimeout(connect, delay);
       };
@@ -791,6 +799,7 @@ export function useClassroomSocket({
       attempt = 0;
       reconnectTimerRef.current = window.setTimeout(connect, 150);
     };
+    retryRef.current = onOnline;
     /** Drops a socket that no longer answers; onclose for it may take minutes, so don't wait. */
     const replaceDeadSocket = (ws: WebSocket) => {
       ws.onclose = null;
@@ -846,6 +855,8 @@ export function useClassroomSocket({
   return {
     roomState,
     connected,
+    networkFull,
+    retryNow: () => retryRef.current(),
     /** Phase 25: changes made offline that are waiting to be sent. */
     offlineChanges,
     refusedChanges,

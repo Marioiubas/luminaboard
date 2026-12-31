@@ -933,6 +933,15 @@ export const VOICE_TOOLS: VoiceTool[] = [
     missing: 'How long should the timer run?',
   },
   {
+    kind: 'adjust_timer',
+    group: 'class',
+    risk: 'safe',
+    does: 'more time (seconds) or less (negative) on the timer that is on; it stays paused or running',
+    example: 'δώσε τους άλλα δύο λεπτά',
+    params: [{ name: 'seconds', required: true, spec: { type: 'number', min: -10800, max: 10800, integer: true } }],
+    missing: 'How much time should I add?',
+  },
+  {
     kind: 'scoreboard',
     group: 'class',
     risk: 'safe',
@@ -1013,6 +1022,22 @@ export const VOICE_TOOLS: VoiceTool[] = [
     risk: 'safe',
     does: 'reset every student\'s "I\'m lost" / "slow down" signal to following (after the teacher explained again)',
     example: 'μηδένισε τα σήματα',
+  },
+  {
+    kind: 'raised_hands',
+    group: 'class',
+    risk: 'safe',
+    does: 'the queue of raised hands: next = the first one speaks (or the student named) and their hand comes down; lower = take down all hands, or the one of the student named',
+    example: 'διάλεξε το επόμενο σηκωμένο χέρι',
+    params: [{ name: 'handAct', required: true, spec: { type: 'enum', values: ['next', 'lower'] } }, { name: 'studentName', hint: 'only when a student is named', spec: { type: 'string', max: 80 } }],
+    missing: 'What should I do with the raised hands?',
+  },
+  {
+    kind: 'show_commands',
+    group: 'class',
+    risk: 'safe',
+    does: 'open the list of what the teacher can say to you',
+    example: 'τι μπορώ να πω;',
   },
   // ---------- Lesson content ----------
   {
