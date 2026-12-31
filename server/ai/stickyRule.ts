@@ -1,4 +1,5 @@
 import type { StickyColor, VoiceAction } from '../../shared/types';
+import { PLACE, SAYS as SENTENCE, placedWriting, placeOf, placeSaidLast } from './placedWriting';
 import { foldGreek } from './voiceRulesEl';
 
 /** «Βάλε ένα κίτρινο αυτοκόλλητο που λέει Εργασία», "write Homework on a sticky note": without the AI, in the teacher's own words. */
@@ -39,7 +40,33 @@ export function allNotesRule(raw: string): VoiceAction | null {
   return how ? { kind: 'sticky_notes', how } : null;
 }
 
+/** «Ένα αυτοκόλλητο κάτω δεξιά που λέει …»: the place right after the note. */
+const NOTE_AT = new RegExp(`(${NOTE}(?:\\s+(?:${HUE}))?),? ${PLACE},?(?=\\s*:|\\s+(?:που|με|και|that|which|saying|reading|with)(?!\\p{L})|$)`, 'u');
+const POLITE_LAST = /[\s,]+(?:(?:σε )?παρακαλω|please)$/;
+/** What is said of the note after its words, and cannot be done here: letters of a colour, a place next to something. */
+const MORE_ABOUT = /\s(?:με|σε|in|with)(?:\s\S+){1,3}\s(?:γραμματα|letters|ink|χρωμα)$|\s(?:(?:διπλα|κατω|πανω|κοντα)\s(?:στ|σε\s|απο\s)|(?:next to|beside|under|below|above|near) (?:the|it|this)(?!\p{L}))/u;
+
 export function stickyRule(raw: string, wantsContent: (said: string) => boolean): VoiceAction | null {
+  const own = raw.trim().replace(/[.!;]+$/, ''), f = foldGreek(own);
+  if (f.length !== own.length || !aboutSticky(f) || own.length < 8) return oneNote(raw, wantsContent);
+  const polite = POLITE_LAST.exec(f);
+  if (polite) return stickyRule(own.slice(0, polite.index), wantsContent);
+  // «Βάλε κάτω δεξιά ένα αυτοκόλλητο …», «… ένα αυτοκόλλητο κάτω δεξιά που λέει …».
+  const front = placedWriting(own), at = NOTE_AT.exec(f), position = front && !front.atEnd ? front.position : at ? placeOf(at.slice(2)) : undefined;
+  if (position) {
+    const note = oneNote(front && !front.atEnd ? front.plain : `${own.slice(0, at!.index + at![1].length)}${own.slice(at!.index + at![0].length)}`, wantsContent);
+    return note && { ...note, position };
+  }
+  const note = oneNote(own, wantsContent), text = note?.text ?? '', t = foldGreek(text);
+  if (!note || new RegExp('[:«"“]').test(own)) return note;
+  if (MORE_ABOUT.test(` ${t}`)) return null;
+  // «… που λέει Εργασία κάτω αριστερά»: where it goes, after what it says. In a longer text the AI tells the two apart.
+  const last = placeSaidLast(t);
+  if (!last || !last.at || SENTENCE.test(t.slice(0, last.at)) || /(?:^|\s)(?:στριψτε|στριψε|κοιτα(?:ξτε|ξε|τε)?|turn|look|keep|go|move|walk|face)$/.test(t.slice(0, last.at))) return note;
+  return t.slice(0, last.at).trim().split(/\s+/).length > 3 ? null : { ...note, text: text.slice(0, last.at).trim(), position: last.position };
+}
+
+function oneNote(raw: string, wantsContent: (said: string) => boolean): VoiceAction | null {
   const said = raw.trim().replace(/[.!;]+$/, ''), folded = foldGreek(said);
   if (folded.length !== said.length || !/αυτοκολλητο|χαρτακι|σημειωμα|sticky|post-?it|note/.test(folded)) return null;
   const note = NOTE_SAYS.exec(folded), literal = Boolean(note), m = note ?? WRITE_ON.exec(folded) ?? NOTE_WITH.exec(folded), end = m ? null : ON_NOTE.exec(folded);

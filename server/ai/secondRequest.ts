@@ -34,7 +34,7 @@ export function seams(text: string): Array<[string, string]> {
   return [...t.matchAll(re)].map((m): [string, string] => [text.slice(0, m.index).trim(), text.slice(m.index + m[0].length).trim()]).filter(([a, b]) => a && b);
 }
 
-const MAKES = '(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|σχεδιασε|ζωγραφισε|φτιαξε|κανε|βαλε|δειξε|write(?: down)?|draw|sketch|plot|graph|make|put|show|create)(?: (?:μου|μασ|τουσ|me|us))?';
+const MAKES = '(?:(?:λουμινα|lumina|παρακαλω|please)[, ]+)*(?:γραψε|σημειωσε|σχεδιασε|ζωγραφισε|φτιαξε|κανε|βαλε|προσθεσε|δειξε|write(?: down)?|draw|sketch|plot|graph|make|put|add|show|create)(?: (?:μου|μασ|τουσ|me|us))?';
 const NEW_SLIDE = '(?:(?:σε|στη|στην) (?:μια )?(?:(?:αλλη )?(?:νεα|καινουρ(?:γ)?ια|καθαρη|αδεια)|αλλη) διαφανεια|(?:on|in|onto) (?:(?:a|another|its own|their own) (?:brand )?(?:new|fresh|blank|empty|clean|separate) slide|another slide|(?:its|their) own slide))';
 const SLIDE_LAST = new RegExp(`^(${MAKES}\\s.*\\S)[\\s,]+${NEW_SLIDE}[\\s.!]*$`, 'u'), SLIDE_FIRST = new RegExp(`^(${MAKES}) ${NEW_SLIDE}[\\s,:]+(?=\\S)`, 'u');
 /** «Γράψε Ορμή σε νέα διαφάνεια», "write on a new slide four terms …": where it goes is a request of its own, not words for the board. Gives what is left without it. */

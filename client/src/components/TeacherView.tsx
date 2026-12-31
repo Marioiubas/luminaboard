@@ -225,7 +225,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { t as tr } from '../i18n';
-import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, partAt, spotInPart, splitParts, voiceColor, voiceShape } from '../utils/voiceBoardOps';
+import { connectArrow, memoryKindFor, moveToRegion, regionPoint, restyleElement, retextElement, tidyLayout, translateElement, partAt, spotInPart, splitParts, voiceColor, inARow, voiceShape } from '../utils/voiceBoardOps';
 import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
@@ -752,6 +752,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   /** The lines written at the side of a drawing for the last command, so that the next one goes under them. */
   const besideRef = useRef<{ pageId: string; heard: string; ids: Set<string> } | null>(null);
   const planStepsRef = useRef<VoiceCommandResult['action'][]>([]);
+  /** Where the notes and shapes of one sentence go, found for all of them at the first. */
+  const inRowRef = useRef<{ steps: VoiceCommandResult['action'][]; at: Array<{ x: number; y: number }> | null } | null>(null);
   /** What Lumina wrote as separate remarks: as said, and as it stands on the board, so that one the teacher changed is left alone. */
   const remarksRef = useRef<Array<Remark & { id: string; pageId: string; wrote: string; at: number }>>([]);
   /** Items just sent, so that two things made at once do not get the same place. */
@@ -2692,6 +2694,20 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const goal = a.position ? regionPoint(a.position, w, h) : { x: center.x - w / 2, y: center.y - h / 2 };
       return findOpenSpot(onSlide(), w, h, goal, true) ?? findOpenArea(onSlide(), w, h, goal);
     };
+    /** Shapes and notes asked for together: their places, side by side. Null: this one is alone, or there is no room for all. */
+    const besideMates = (sizeOf: (s: typeof a) => { w: number; h: number }) => {
+      const steps = planStepsRef.current, mates = steps.filter((s) => (s.kind === 'add_shape' || s.kind === 'add_sticky') && !s.position && !s.near), i = mates.indexOf(a);
+      if (i < 0 || mates.length < 2) return null;
+      if (inRowRef.current?.steps !== steps) inRowRef.current = { steps, at: inARow(mates.map(sizeOf), (w, h) => findOpenSpot(onSlide(), w, h, { x: center.x - w / 2, y: center.y - h / 2 }, true)) };
+      return inRowRef.current.at?.[i] ?? null;
+    };
+    const paperOf = (s: typeof a) => (s.stickyColor && STICKY_PAPER[s.stickyColor] ? s.stickyColor : stickyColor);
+    // A name on a line or an arrow is written over it.
+    const overLine = (s: typeof a) => (s.label && (s.shape === 'line' || s.shape === 'arrow' || s.shape === 'double_arrow') && s.towards !== 'up' && s.towards !== 'down' ? 42 : 0);
+    const itemSize = (s: typeof a) => {
+      const box = s.kind === 'add_sticky' ? getElementBounds({ id: '', kind: 'text', x: 0, y: 0, text: stickyText((s.text || '').trim()), color: '#000', fontSize: 22, boxColor: paperOf(s), createdAt: 0 }) : getElementBounds(voiceShape({ shape: s.shape ?? 'rect', color: '#000', size: s.size, equal: s.equal, towards: s.towards, at: () => ({ x: 0, y: 0 }) }));
+      return { w: Math.max(box.w, 24), h: Math.max(box.h, 24) + overLine(s) };
+    };
     /** Where the next line of writing goes: near the named part, else under the last one. Null: the slide is full. */
     let besideNext = false;
     const divided = a.position ? partAt(onSlide(), a.position) : null;
@@ -3655,7 +3671,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'add_shape': {
         if (!a.shape) return info(t('Which shape?'));
         const drawnAt = (at: (w: number, h: number) => { x: number; y: number }) => voiceShape({ shape: a.shape!, color: voiceColor(a.color) || activeColor, size: a.size, equal: a.equal, towards: a.towards, at });
-        const first = drawnAt(placeAt), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here);
+        const mine = besideMates(itemSize);
+        const first = drawnAt(mine ? () => ({ x: mine.x, y: mine.y + overLine(a) }) : placeAt), cards = cardsOnSlide(roomStateRef.current?.pinnedWidgets, here);
         // Experiments fill the slide: behind them nobody would see it.
         const own = cards.some((c) => { const [p, q] = [getElementBounds(first), getElementBounds(c)]; return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h; });
         const shape = own ? drawnAt((w, h) => (a.position ? regionPoint(a.position, w, h) : { x: (BOARD_WIDTH - w) / 2, y: (BOARD_HEIGHT - h) / 2 })) : first;
@@ -3682,10 +3699,10 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       case 'add_sticky': {
         const text = (a.text || '').trim();
         if (!text) return info(t('What should the note say?'));
-        const paper = a.stickyColor && STICKY_PAPER[a.stickyColor] ? a.stickyColor : stickyColor;
+        const paper = paperOf(a);
         // Long words, or a formula among them: broken like the notes a list becomes.
         const wrapped = stickyText(text), size = getElementBounds({ id: '', kind: 'text', x: 0, y: 0, text: wrapped, color: '#000', fontSize: 22, boxColor: paper, createdAt: 0 });
-        const at = placeAt(size.w + 16, size.h + 16);
+        const at = besideMates(itemSize) ?? placeAt(size.w + 16, size.h + 16);
         const element: TextElement = {
           id: `vstk-${Math.random().toString(36).slice(2, 9)}`,
           kind: 'text',
