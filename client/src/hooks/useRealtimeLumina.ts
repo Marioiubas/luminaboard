@@ -27,6 +27,10 @@ interface Options {
   socketBuffered?: () => number;
   /** Phase 21: whether the classroom socket is connected; after a reconnect the session is taken back. */
   connected?: boolean;
+  /** The teacher paused listening: the microphone is off and nothing of the room is sent. */
+  paused?: boolean;
+  /** Lumina acts only on what is said with her name. */
+  byName?: boolean;
 }
 
 /** The teacher's words count as one sentence once nothing new has arrived for this long. */
@@ -60,7 +64,11 @@ function fromBase64(b64: string): Uint8Array {
   return out;
 }
 
-export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onHeard, socketBuffered, connected }: Options) {
+export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onHeard, socketBuffered, connected, paused = false, byName = false }: Options) {
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const byNameRef = useRef(byName);
+  byNameRef.current = byName;
   const micGateRef = useRef(new AudioGate(MIC_MAX_BUFFERED_BYTES));
   const socketBufferedRef = useRef(socketBuffered);
   socketBufferedRef.current = socketBuffered;
@@ -206,6 +214,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
         return;
       }
       streamRef.current = stream;
+      stream.getAudioTracks().forEach((t) => (t.enabled = !pausedRef.current));
       const ctx = new AudioContext();
       ctxRef.current = ctx;
       // Started outside a click the context can begin suspended: then no microphone audio flows.
@@ -217,6 +226,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
       nodeRef.current = node;
       const down = new Downsampler(ctx.sampleRate, RT_INPUT_RATE);
       node.port.onmessage = (ev: MessageEvent<Float32Array>) => {
+        if (pausedRef.current) return;
         const out = pendingRef.current;
         for (const v of down.push(ev.data)) out.push(v);
         while (out.length >= CHUNK) {
@@ -226,7 +236,7 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
         }
       };
       ctx.createMediaStreamSource(stream).connect(node);
-      send({ type: 'rt:start' });
+      send({ type: 'rt:start', byName: byNameRef.current });
     } catch (err) {
       release();
       setState('error');
@@ -242,13 +252,23 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
 
   useEffect(() => () => release(), [release]);
 
+  // Paused: the microphone itself is switched off, not only what is made of it.
+  useEffect(() => {
+    if (!activeRef.current) return;
+    streamRef.current?.getAudioTracks().forEach((t) => (t.enabled = !paused));
+    pendingRef.current = [];
+    if (!paused) return;
+    stopPlayback();
+    send({ type: 'rt:audio_end' });
+  }, [paused, send, stopPlayback]);
+
   // Phase 21: the classroom socket came back while Lumina was listening: take the session back
   // (the server keeps it for a short while, with the same conversation).
   const wasConnectedRef = useRef(connected);
   useEffect(() => {
     const was = wasConnectedRef.current;
     wasConnectedRef.current = connected;
-    if (connected && was === false && activeRef.current && streamRef.current) send({ type: 'rt:start' });
+    if (connected && was === false && activeRef.current && streamRef.current) send({ type: 'rt:start', byName: byNameRef.current });
   }, [connected, send]);
 
   return { state, reason, lines, speaking, start, stop, active: state !== 'off' && state !== 'closed' && state !== 'error' && state !== 'unavailable' };

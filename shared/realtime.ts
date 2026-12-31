@@ -21,13 +21,14 @@ export interface RealtimeToolResult {
 export type RealtimeState = 'connecting' | 'live' | 'reconnecting' | 'closed' | 'unavailable' | 'error';
 
 export type RealtimeClientMessage =
-  | { type: 'rt:start' }
+  /** `byName`: act only on what is said with Lumina's name. */
+  | { type: 'rt:start'; byName?: boolean }
   | { type: 'rt:stop' }
   /** Base64 PCM16 little-endian, 16 kHz mono. */
   | { type: 'rt:audio'; data: string }
   | { type: 'rt:audio_end' }
   | { type: 'rt:tool_result'; callId: string; result: RealtimeToolResult }
-  | { type: 'rt:context'; selectedIds?: string[]; touchedId?: string; lab?: LabVoice };
+  | { type: 'rt:context'; selectedIds?: string[]; touchedId?: string; lab?: LabVoice; byName?: boolean };
 
 export type RealtimeServerMessage =
   | { type: 'rt:status'; state: RealtimeState; reason?: string }

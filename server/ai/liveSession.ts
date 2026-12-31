@@ -74,6 +74,8 @@ export const TOOL_WAIT_MS = 25_000;
 export const SLOW_TOOL_WAIT_MS = 100_000;
 /** No audio for this long: the session is closed (Gemini closes idle sessions itself at 120 s). */
 export const IDLE_CLOSE_MS = 100_000;
+/** How long a call waits for the teacher's words with her name, which can be written down after it. */
+const LATE_NAME_MS = 1500;
 /** Fallback: board updates are checked this often (changes in the room also push one, see roomChanged). */
 export const CONTEXT_EVERY_MS = 8_000;
 /** Phase 21: a change in the room is sent to Lumina after this short pause (bursts become one update). */
@@ -455,7 +457,8 @@ export class RealtimeSession {
     return this.background.size;
   }
 
-  private respond(fc: FunctionCall, result: RealtimeToolResult): void {
+  /** `quiet`: nothing was asked of her, so there is nothing to tell the class. */
+  private respond(fc: FunctionCall, result: RealtimeToolResult, quiet = false): void {
     if (this.cancelled.has(fc.id)) return;
     const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
     // A slow tool's answer arrives after Lumina moved on: she says it when she is free.
@@ -463,12 +466,21 @@ export class RealtimeSession {
     // After a failure the same request is a new try, not a repeat.
     if (result.status === 'failed' || result.status === 'cancelled') this.askedThisTurn.delete(`${fc.name} ${JSON.stringify(fc.args || {})}`);
     // A look-up only reads: whether its answer is said aloud depends on who was asked.
-    if (fc.name !== 'look_up') this.gate.reported(result.status === 'needs_confirmation');
+    if (fc.name !== 'look_up' && !quiet) this.gate.reported(result.status === 'needs_confirmation');
     this.upstreamSend({ toolResponse: { functionResponses: [response] } });
   }
 
   private async runCall(fc: FunctionCall, record: CallRecord): Promise<void> {
     if (this.state === 'closed' || this.cancelled.has(fc.id)) return;
+    // "Only by name": a student calling out «σβήσε τον πίνακα» changes nothing. The words can come a moment after the call.
+    if (this.gate.byName) {
+      for (let waited = 0; !this.gate.called() && waited < LATE_NAME_MS; waited += 100) await new Promise((r) => setTimeout(r, 100));
+      if (!this.gate.called()) {
+        this.respond(fc, { status: 'not_started', summary: 'Nobody said your name, so this was not for you and nothing was done. Say nothing about it.' }, true);
+        return;
+      }
+      if (!this.isOpen || this.cancelled.has(fc.id)) return;
+    }
     const background = record.lane === 'background';
     if (fc.name === 'look_up') {
       this.respond(fc, { status: 'done', summary: (await this.host.lookUp({ look: [fc.args || {}] })) || 'Nothing found.' });
@@ -547,6 +559,11 @@ export class RealtimeSession {
   /** The teacher's screen reports what a tool call really did. */
   toolResult(callId: string, result: RealtimeToolResult): void {
     this.pending.get(callId)?.resolve(result);
+  }
+
+  /** Act only on what is said with her name («Λούμινα, …»), or on anything meant for her. */
+  setByName(on: boolean): void {
+    this.gate.byName = on;
   }
 
   audio(base64: string): void {

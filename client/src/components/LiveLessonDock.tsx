@@ -261,7 +261,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
           <button
             type="button"
             onClick={onPauseToggle}
-            title={paused ? t('Resume listening') : t('Pause listening')}
+            title={`${paused ? t('Resume listening') : t('Pause listening')} (M)`}
             aria-label={paused ? t('Resume listening') : t('Pause listening')}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
@@ -327,7 +327,7 @@ export const LiveLessonDock: React.FC<Props> = (props) => {
               </button>
               <span className="min-w-0 line-clamp-2 text-[11px] text-violet-900" role="status" aria-live="polite" data-testid="realtime-state">
                 {rt.state === 'connecting' || rt.state === 'reconnecting' ? <Loader2 className="mr-1 inline h-3 w-3 animate-spin" /> : null}
-                {on || rt.state === 'unavailable' || rt.state === 'error' ? realtimeLabel(rt.state, rt.reason) : ''}
+                {on || rt.state === 'unavailable' || rt.state === 'error' ? on && paused ? t('Microphone off') : rt.state === 'live' && !props.listenAll ? t('Say “Lumina” first') : realtimeLabel(rt.state, rt.reason) : ''}
                 {rt.speaking ? <Sparkles className="ml-1 inline h-3 w-3 animate-pulse text-violet-600" /> : null}
               </span>
             </div>

@@ -13,6 +13,10 @@ const NEW_SENTENCE_MS = 2500;
 const WAITING_MS = 15_000;
 /** A tool's result is reported within this long, or not at all. */
 const REPORT_MS = 20_000;
+/** With "only by name", what she does within this long of hearing her name was asked for. */
+const NAMED_MS = 12_000;
+/** A question of hers before something reaches the class may be answered this long. */
+const ANSWER_MS = 30_000;
 /** Pieces of a reply kept at most: far more than a sentence. */
 const MAX_HELD = 2000;
 /** The teacher's words can arrive a little after her reply to them has begun. */
@@ -49,8 +53,14 @@ export class SpeechGate {
   private reportFrom = 0;
   /** She asked something, or was only called by name: the next words are for her. */
   private waitingFrom = 0;
+  /** Her name was heard at this time. */
+  private namedAt = -Infinity;
+  /** She was waiting for a yes or no at this time. */
+  private askedAt = -Infinity;
   /** Replies kept from the class because nobody had spoken to her. */
   silenced = 0;
+  /** In a full class: only what is said with her name is for her. */
+  byName = false;
 
   constructor(
     private out: (r: Reply) => void,
@@ -72,8 +82,10 @@ export class SpeechGate {
     this.wordsAt = at;
     this.wordsThisTurn = true;
     const waiting = this.waitingFrom > 0 && at - this.waitingFrom < WAITING_MS;
-    if (splitWakePhrase(this.words)?.command === '') this.waitingFrom = at;
-    if (waiting || spokenToLumina(this.words, this.students())) this.letThrough();
+    const named = splitWakePhrase(this.words);
+    if (named) this.namedAt = at;
+    if (named?.command === '') this.waitingFrom = at;
+    if (waiting || this.forHer(this.words)) this.letThrough();
   }
 
   /** Something Lumina says: passed on, or kept until it is clear that it should be heard. */
@@ -90,6 +102,16 @@ export class SpeechGate {
     if (this.held.length < MAX_HELD) this.held.push(r);
   }
 
+  /** Was she called by name just now, or does she wait for an answer to her own question? */
+  called(): boolean {
+    const at = this.now();
+    return at - this.namedAt < NAMED_MS || at - this.askedAt < ANSWER_MS || (this.waitingFrom > 0 && at - this.waitingFrom < WAITING_MS);
+  }
+
+  private forHer(text: string): boolean {
+    return this.byName ? Boolean(splitWakePhrase(text)) : spokenToLumina(text, this.students());
+  }
+
   /** She used a board tool: the words were for her, and she may say so. */
   acted(): void {
     this.letThrough();
@@ -98,7 +120,7 @@ export class SpeechGate {
   /** A tool's result went back to her: her next words are the report, even in a later turn. */
   reported(asksTeacher = false): void {
     this.reportFrom = this.now();
-    if (asksTeacher) this.waitingFrom = this.now();
+    if (asksTeacher) this.waitingFrom = this.askedAt = this.now();
   }
 
   interrupted(): void {
@@ -109,7 +131,7 @@ export class SpeechGate {
     this.talking = false;
     this.words = this.overHer;
     this.wordsThisTurn = this.words !== '';
-    this.open = this.wordsThisTurn && spokenToLumina(this.words, this.students());
+    this.open = this.wordsThisTurn && this.forHer(this.words);
   }
 
   turnDone(): void {

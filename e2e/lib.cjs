@@ -36,18 +36,22 @@ function run(main) {
     } catch (err) {
       check(false, err && err.stack ? err.stack : String(err));
     }
-    for (const fn of cleanups.reverse()) {
-      try {
-        await fn();
-      } catch {
-        // A server or browser that is already gone.
-      }
-    }
+    await cleanUp();
     console.log(failed ? `${failed} failed` : 'all passed');
     process.exit(failed ? 1 : 0);
   })();
 }
 const onExit = (fn) => cleanups.push(fn);
+/** Stops what was started here and removes its folders, last first. For whoever uses this file without run(): thousands of them once filled the disk. */
+async function cleanUp() {
+  for (const fn of cleanups.splice(0).reverse()) {
+    try {
+      await fn();
+    } catch {
+      // A server or browser that is already gone.
+    }
+  }
+}
 
 /** The settings the live server has: sign-in required, and an address list naming only the other site. */
 const liveSettings = () => ({
@@ -195,4 +199,4 @@ const percentile = (list, p) => {
   return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]) : NaN;
 };
 
-module.exports = { ROOT, OUT, WebSocket, check, run, onExit, sleep, tmp, startServer, liveSettings, slowDown, router, postgres, startSeveral, percentile };
+module.exports = { ROOT, OUT, WebSocket, check, run, onExit, cleanUp, sleep, tmp, startServer, liveSettings, slowDown, router, postgres, startSeveral, percentile };

@@ -57,7 +57,7 @@ import {
 } from '../utils/boardComposer';
 import { SelectionRect, mathBoxSize, wrapTextToWidth } from '../utils/canvasRenderer';
 import { aboutTheCard, besideACard, around, besideOrAboutIt, underColumn, roomBeside, saysBeside, sharedSpace } from '../utils/sideBySide';
-import { isTypingTarget } from '../utils/keyboardShortcuts';
+import { isTypingTarget, shortcutKey } from '../utils/keyboardShortcuts';
 import { importImageFile, ImportedSlidePayload, importPdfFile } from '../utils/pdfImporter';
 import { AIListenerPanel, autoTagText } from './AIListenerPanel';
 import { LiveLessonDock, SPEECH_LANGUAGES } from './LiveLessonDock';
@@ -1432,6 +1432,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     onRealtime,
     socketBuffered,
     connected,
+    paused: livePaused,
+    byName: !listenAll,
     onToolCall: (m, heard) => {
       realtimeActedRef.current = { at: Date.now(), heard };
       for (const h of [...heldSpeechRef.current]) if (h.key.startsWith('rt:')) releaseSpeech(h.key, true);
@@ -1470,13 +1472,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       const sel = (canvasHandleRef.current?.getSelectedIds?.() ?? []).slice(0, 40);
       const lab = describeOpenLab();
       const touched = touchedId();
-      const now = JSON.stringify([sel, touched, lab]);
+      const now = JSON.stringify([sel, touched, lab, listenAll]);
       if (now === rtSelectionRef.current) return;
       rtSelectionRef.current = now;
-      send({ type: 'rt:context', selectedIds: sel, touchedId: touched, lab });
+      send({ type: 'rt:context', selectedIds: sel, touchedId: touched, lab, byName: !listenAll });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [realtimeOn, send]);
+  }, [realtimeOn, listenAll, send]);
   // Ending the live lesson ends the voice session too. Only on the change from live to not live:
   // the session starts with the click, before the server has confirmed the lesson is live.
   const wasLiveRef = useRef(liveOn);
@@ -1526,6 +1528,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     if (enabled && !realtimeOn && realtimeAutoOn()) void realtime.start();
     send({ type: 'live:notes_toggle', enabled });
   };
+  /** Pause or resume listening. A long pause ends the live voice session: resuming starts it again. */
+  const pauseListening = (pause: boolean) => {
+    setLivePaused(pause);
+    if (!pause && !realtimeOn && realtime.state === 'closed' && realtimeAutoOn()) void realtime.start();
+  };
+  const pauseListeningRef = useRef(pauseListening);
+  pauseListeningRef.current = pauseListening;
   // Older classrooms have no lesson language yet: take it from the language the teacher speaks.
   const roomHasLanguage = Boolean(roomState?.language);
   const roomLoaded = Boolean(roomState);
@@ -2364,7 +2373,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   // Global Teacher Studio Shortcuts & Command Palette
   useEffect(() => {
     const onShortcut = (ev: KeyboardEvent) => {
-      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+      if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'k') {
         ev.preventDefault();
         setShowCommandPalette((v) => !v);
         return;
@@ -2392,23 +2401,25 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         Boolean(openedArtifactId);
       if (anyModalOpen) return;
 
-      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && currentPage) {
+      if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'z' && currentPage) {
         ev.preventDefault();
         if (ev.shiftKey) redoBoard();
         else undoBoard();
         return;
       }
-      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'y' && currentPage) {
+      if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'y' && currentPage) {
         ev.preventDefault();
         redoBoard();
         return;
       }
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
 
-      const key = ev.key.toLowerCase();
+      const key = shortcutKey(ev);
       if (key === '?') {
         ev.preventDefault();
         setShowTourModal(true);
+      } else if (key === 'm' && liveOn && !ev.repeat) {
+        pauseListeningRef.current(!livePaused);
       } else if (key === 'p') {
         setActiveTool('pen');
       } else if (key === 'v') {
@@ -2440,6 +2451,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
   }, [
     currentPage,
     roomState,
+    liveOn,
+    livePaused,
     send,
     showAISettings,
     showInviteModal,
@@ -3001,6 +3014,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'write_on_board': {
         const text = (a.text || '').trim();
+        const answer = a.teacherNote ? t('Answer (only you see this): {answer}', { answer: a.teacherNote }) : '';
+        const told = answer || (text.length > 70 ? `${text.slice(0, 70)}…` : text);
         const again = result.providerUsed === 'gemini-live' && writtenJustNow(onSlide(), { text });
         if (again) return done(t('It is already on the board'), undefined, undefined, again.id);
         // The drawing it goes with comes next: the words keep to the left, on a new slide when this one has no room for both.
@@ -3008,14 +3023,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const row = inRows()?.words.get(a);
         if (row) {
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: row.at.x, y: row.at.y, text: row.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: row.fontSize, fontWeight: 'normal', createdAt: Date.now() };
-          return done(t('Wrote it on the board'), putNew([element], true, text), text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
+          return done(t('Wrote it on the board'), putNew([element], true, text), told, element.id);
         }
         const column = drawingToCome(planStepsRef.current, a) ? leftColumn(onSlide(), text, a.size) ?? leftColumn([], text, a.size) : null;
         if (column) {
           const fits = Boolean(leftColumn(onSlide(), text, a.size));
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: column.at.x, y: column.at.y, text: column.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: column.fontSize, fontWeight: 'normal', createdAt: Date.now() };
           const undo = putNew([element], fits, text);
-          return done(t('Wrote it on the board'), undo, fits ? (text.length > 70 ? `${text.slice(0, 70)}…` : text) : ON_NEW, element.id);
+          return done(t('Wrote it on the board'), undo, fits || answer ? told : ON_NEW, element.id);
         }
         // In longer lines, then smaller, before it goes to a slide of its own.
         const ways = [writtenSize(text, a.size), writtenSize(text, a.size, 80), writtenSize(text, a.size, 66, 24)];
@@ -3049,7 +3064,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: aside.made.at.x, y: aside.made.at.y, text: aside.made.lines.join('\n'), color: voiceColor(a.color) || activeColor, fontSize: aside.made.fontSize, fontWeight: 'normal', createdAt: Date.now() };
           const undo = putNew([element], true, text);
           remark(element);
-          return done(t('Wrote it on the board'), () => { undo(); aside.back(); }, text.length > 70 ? `${text.slice(0, 70)}…` : text, element.id);
+          return done(t('Wrote it on the board'), () => { undo(); aside.back(); }, told, element.id);
         }
         const { lines, fontSize } = placed ?? bySide ?? ways[0];
         const at = placed?.at ?? bySide?.at ?? null;
@@ -3067,7 +3082,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const undo = putNew([element], Boolean(at), text);
         wroteAt(element.id, Boolean(at));
         if (at) remark(element);
-        return done(t('Wrote it on the board'), undo, at ? (text.length > 70 ? `${text.slice(0, 70)}…` : text) : ON_NEW, element.id);
+        return done(t('Wrote it on the board'), undo, at || answer ? told : ON_NEW, element.id);
       }
       case 'write_formula': {
         const latex = (a.latex || '').trim();
@@ -4566,7 +4581,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       case 'pause_listening': {
         setLivePaused(true);
-        return done(t('Paused listening'), () => setLivePaused(false), t('Press Resume to start again.'));
+        return done(t('Paused listening'), () => pauseListeningRef.current(false), t('Press Resume to start again.'));
       }
       case 'end_live_lesson': {
         setLiveLesson(false);
@@ -5655,7 +5670,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
                 paused={livePaused}
                 lang={speechLang}
                 onLangChange={changeSpeechLang}
-                onPauseToggle={() => setLivePaused((v) => !v)}
+                onPauseToggle={() => pauseListening(!livePaused)}
                 onStop={() => setLiveLesson(false)}
                 onShowNotesSlide={() => {
                   const first = roomState.liveNotes?.pageIds[0];

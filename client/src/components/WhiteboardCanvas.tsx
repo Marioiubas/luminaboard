@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { shortcutKey } from '../utils/keyboardShortcuts';
 import { latexToHtml } from '../utils/latex';
 import {
   AIArtifact,
@@ -94,6 +95,10 @@ const SHAPE_TOOL_IDS = new Set<string>([
   'cover',
 ]);
 const FILLABLE_SHAPES = new Set<string>(['rect', 'ellipse', 'triangle', 'diamond']);
+/** A touch that has moved less than this (board units) only rests on the board. */
+const RESTING = 14;
+/** Right after a pen was near the board, a touch is the hand that holds it. */
+const HAND_AFTER_PEN_MS = 700;
 const SNAP_HOLD_MS = 480;
 /** What was copied with Ctrl/Cmd+C, to be pasted on any slide of this lesson. */
 let clipboard: BoardElement[] = [];
@@ -367,6 +372,10 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
 
     // Active drawing refs
     const drawingStrokeRef = useRef<StrokeElement | null>(null);
+    /** The finger, pen or mouse at work now, the other touches that wait, and when a pen was last near the board. */
+    const gestureRef = useRef<{ id: number; type: string } | null>(null);
+    const waitingRef = useRef(new Map<number, Point>());
+    const penSeenRef = useRef(-Infinity);
     const pendingPointsRef = useRef<Point[]>([]);
     const lastPointFlushRef = useRef(0);
     const lastCursorEmitRef = useRef(0);
@@ -803,7 +812,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         // A window over the board has the keys to itself.
         if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
         if (ev.metaKey || ev.ctrlKey) {
-          const key = ev.key.toLowerCase();
+          const key = shortcutKey(ev);
           if (key === 'a' && elements.length) {
             ev.preventDefault();
             setSelectedIds(elements.map((el) => el.id));
@@ -823,7 +832,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         if (ev.key === 'Delete' || ev.key === 'Backspace') {
           ev.preventDefault();
           deleteSelected();
-        } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'd') {
+        } else if ((ev.metaKey || ev.ctrlKey) && shortcutKey(ev) === 'd') {
           ev.preventDefault();
           duplicateSelected();
         } else if (ev.key === 'Escape') {
@@ -1105,53 +1114,7 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
         return;
       }
 
-      if (activeTool === 'pen' || activeTool === 'highlighter') {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const isHl = activeTool === 'highlighter';
-        const edge = onEdge(instrument, pt);
-        rulerStrokeRef.current = Boolean(edge);
-        const stroke: StrokeElement = {
-          id: `str-${Math.random().toString(36).slice(2, 9)}`,
-          kind: 'stroke',
-          tool: isHl ? 'highlighter' : 'pen',
-          points: [edge ?? pt],
-          pressures: [pressure],
-          color: activeColor,
-          width: isHl ? Math.max(20, strokeWidth * 5) : strokeWidth,
-          opacity: isHl ? 0.38 : 1,
-          createdAt: Date.now(),
-        };
-        drawingStrokeRef.current = stroke;
-        pendingPointsRef.current = [];
-        lastPointFlushRef.current = performance.now();
-        lastInkMoveRef.current = performance.now();
-        snappedInkRef.current = null;
-        clearSnapTimer();
-        drawNow();
-        onStrokeStart?.(stroke);
-        return;
-      }
-
-      if (SHAPE_TOOL_IDS.has(activeTool)) {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const cover = activeTool === 'cover';
-        const shapeType = cover ? 'rect' : (activeTool as ShapeElement['shapeType']);
-        drawingShapeRef.current = {
-          id: makeElementId('shp'),
-          kind: 'shape',
-          shapeType,
-          x1: pt.x,
-          y1: pt.y,
-          x2: pt.x,
-          y2: pt.y,
-          color: activeColor,
-          width: strokeWidth,
-          fillColor: fillShapes && FILLABLE_SHAPES.has(shapeType) ? hexToRgba(activeColor, 0.16) : undefined,
-          createdAt: Date.now(),
-          ...(cover ? { ...coverFor({ x: pt.x, y: pt.y, w: 0, h: 0 }, 0), id: makeElementId('cover') } : {}),
-        };
-        drawNow();
-      }
+      beginInk(e, pt);
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1403,6 +1366,142 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       }
     };
 
+    /** The teacher's pen, highlighter or shape starts at `pt`. */
+    const beginInk = (e: React.PointerEvent<HTMLDivElement>, pt: Point) => {
+      const pressure = e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
+      if (activeTool === 'pen' || activeTool === 'highlighter') {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const isHl = activeTool === 'highlighter';
+        const edge = onEdge(instrument, pt);
+        rulerStrokeRef.current = Boolean(edge);
+        const stroke: StrokeElement = {
+          id: `str-${Math.random().toString(36).slice(2, 9)}`,
+          kind: 'stroke',
+          tool: isHl ? 'highlighter' : 'pen',
+          points: [edge ?? pt],
+          pressures: [pressure],
+          color: activeColor,
+          width: isHl ? Math.max(20, strokeWidth * 5) : strokeWidth,
+          opacity: isHl ? 0.38 : 1,
+          createdAt: Date.now(),
+        };
+        drawingStrokeRef.current = stroke;
+        pendingPointsRef.current = [];
+        lastPointFlushRef.current = performance.now();
+        lastInkMoveRef.current = performance.now();
+        snappedInkRef.current = null;
+        clearSnapTimer();
+        drawNow();
+        onStrokeStart?.(stroke);
+        return;
+      }
+
+      if (SHAPE_TOOL_IDS.has(activeTool)) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const cover = activeTool === 'cover';
+        const shapeType = cover ? 'rect' : (activeTool as ShapeElement['shapeType']);
+        drawingShapeRef.current = {
+          id: makeElementId('shp'),
+          kind: 'shape',
+          shapeType,
+          x1: pt.x,
+          y1: pt.y,
+          x2: pt.x,
+          y2: pt.y,
+          color: activeColor,
+          width: strokeWidth,
+          fillColor: fillShapes && FILLABLE_SHAPES.has(shapeType) ? hexToRgba(activeColor, 0.16) : undefined,
+          createdAt: Date.now(),
+          ...(cover ? { ...coverFor({ x: pt.x, y: pt.y, w: 0, h: 0 }, 0), id: makeElementId('cover') } : {}),
+        };
+        drawNow();
+      }
+    };
+
+    /** Is a finger, pen or mouse in the middle of something on the board? */
+    const busy = () =>
+      Boolean(panDragRef.current || moveDragRef.current || frameStartRef.current || erasingRef.current || lassoStartRef.current || drawingStrokeRef.current || drawingShapeRef.current);
+    /** What it was doing is forgotten, as if it had not touched the board. */
+    const dropGesture = () => {
+      const inkId = drawingStrokeRef.current?.id;
+      drawingStrokeRef.current = null;
+      drawingShapeRef.current = null;
+      pendingPointsRef.current = [];
+      snappedInkRef.current = null;
+      rulerStrokeRef.current = false;
+      clearSnapTimer();
+      panDragRef.current = null;
+      moveDragRef.current = null;
+      frameStartRef.current = null;
+      lassoStartRef.current = null;
+      erasingRef.current = false;
+      setMovePreview(null);
+      setFrame(null);
+      setLassoRect(null);
+      drawNow();
+      // The class was already shown the start of the line.
+      if (inkId && !inkId.startsWith('pstr-')) onElementDelete?.(inkId);
+    };
+    /** A hand that only rests on the board: its mark has not gone anywhere. */
+    const resting = () => {
+      const ink = drawingStrokeRef.current;
+      const shape = drawingShapeRef.current;
+      if (ink) return ink.points.every((p) => Math.hypot(p.x - ink.points[0].x, p.y - ink.points[0].y) < RESTING);
+      return shape ? Math.hypot(shape.x2 - shape.x1, shape.y2 - shape.y1) < RESTING : false;
+    };
+
+    /**
+     * One finger, pen or mouse works at a time. The hand that rests on the board while writing must neither bend the
+     * line nor stop it: the pen always comes before a finger, and of two touches the one that moves is the one that writes.
+     */
+    const handleDown = (e: React.PointerEvent<HTMLDivElement>) => {
+      const now = performance.now();
+      if (e.pointerType === 'pen') penSeenRef.current = now;
+      const held = gestureRef.current;
+      if (held && held.id !== e.pointerId && busy()) {
+        if (e.pointerType !== 'pen' || held.type !== 'touch') {
+          if (e.pointerType === 'touch') waitingRef.current.set(e.pointerId, toBoardPoint(e.clientX, e.clientY));
+          return;
+        }
+        dropGesture();
+      } else if (e.pointerType === 'touch' && now - penSeenRef.current < HAND_AFTER_PEN_MS) return;
+      gestureRef.current = null;
+      handlePointerDown(e);
+      if (busy()) gestureRef.current = { id: e.pointerId, type: e.pointerType };
+    };
+
+    const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType === 'pen') penSeenRef.current = performance.now();
+      const held = gestureRef.current;
+      if (held && held.id !== e.pointerId && busy()) {
+        const from = waitingRef.current.get(e.pointerId);
+        const pt = toBoardPoint(e.clientX, e.clientY);
+        if (!from || mode !== 'teacher' || held.type !== 'touch' || !resting() || Math.hypot(pt.x - from.x, pt.y - from.y) < RESTING) return;
+        waitingRef.current.delete(e.pointerId);
+        dropGesture();
+        beginInk(e, from);
+        gestureRef.current = { id: e.pointerId, type: e.pointerType };
+      }
+      handlePointerMove(e);
+    };
+
+    const handleUp = (e: React.PointerEvent<HTMLDivElement>) => {
+      waitingRef.current.delete(e.pointerId);
+      const held = gestureRef.current;
+      if (held && held.id !== e.pointerId && busy()) return;
+      gestureRef.current = null;
+      handlePointerUp(e);
+    };
+
+    /** The system took the touch back (a swipe from the edge, a notification). It says nothing of where it was: what is written stays, a move is not made. */
+    const handleCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+      waitingRef.current.delete(e.pointerId);
+      if (gestureRef.current?.id !== e.pointerId || !busy()) return;
+      gestureRef.current = null;
+      if ((drawingStrokeRef.current || drawingShapeRef.current) && !resting()) handlePointerUp(e);
+      else dropGesture();
+    };
+
     const mathElements = useMemo(
       () => renderElements.filter((el): el is MathElement => el.kind === 'math'),
       [renderElements]
@@ -1437,9 +1536,14 @@ export const WhiteboardCanvas = forwardRef<WhiteboardCanvasHandle, WhiteboardCan
       <div
         ref={containerRef}
         onWheel={handleWheel}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerDown={handleDown}
+        onPointerMove={handleMove}
+        onPointerUp={handleUp}
+        onPointerCancel={handleCancel}
+        onLostPointerCapture={(e) => {
+          // Taking a touch over from the picture under it also says "lost": only the board's own hold counts.
+          if (e.target === e.currentTarget && !e.currentTarget.hasPointerCapture(e.pointerId)) handleCancel(e);
+        }}
         onDoubleClick={(e) => {
           // Select tool: double-click a text or sticky note to edit it in place
           if (mode !== 'teacher' || activeTool !== 'select') return;

@@ -219,20 +219,25 @@ export function calculate(step: VoiceAction, room?: RoomState): VoiceAction {
   return { kind: 'answer', reply: `${named}${prettyPowers(shownText)} ${same ? '=' : '≈'} ${value.text}${unit ? ` ${prettyPowers(unit)}` : ''}` };
 }
 
-async function boardMath(prompt: string, step: VoiceAction, subject: string | undefined, missing: string): Promise<VoiceAction> {
+async function boardMath(prompt: string, step: VoiceAction, subject: string | undefined, missing: string, note = ''): Promise<VoiceAction> {
   const problem = (step.text || '').trim().slice(0, 400);
   if (!problem) return { kind: 'none', reply: missing };
   const ai = await runConfiguredJsonAI({
     memory: false,
     systemPrompt: prompt,
-    schema: fields({ latex: text(), label: text(), ...(prompt === EXERCISE_PROMPT ? { answer: text() } : {}), reply: text() }),
-    userPrompt: `${subject ? `Lesson subject: ${subject}\n` : ''}Class language: ${greek() ? 'Greek' : 'English'}\nProblem: ${problem}`,
+    schema: fields({ latex: text(), label: text(), ...(prompt === EXERCISE_PROMPT ? { text: text(), answer: text() } : {}), reply: text() }),
+    userPrompt: `${subject ? `Lesson subject: ${subject}\n` : ''}Class language: ${greek() ? 'Greek' : 'English'}\nProblem: ${problem}${note ? `\n${note}` : ''}`,
     maxTokens: 700,
     fast: true,
     timeoutMs: 12000,
   });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   const raw = typeof ai.raw.latex === 'string' ? ai.raw.latex.trim().replace(/^\$+|\$+$/g, '').trim().slice(0, 1200) : '';
+  const told = prompt !== EXERCISE_PROMPT ? '' : typeof ai.raw.text === 'string' && ai.raw.text.trim() ? ai.raw.text.trim().slice(0, 700) : toldInWords(raw);
+  if (told) {
+    const name = greek() ? 'Άσκηση' : 'Exercise', note = typeof ai.raw.answer === 'string' ? ai.raw.answer.trim().slice(0, 200) : '';
+    return { kind: 'write_on_board', text: /^(?:άσκηση|exercise|πρόβλημα|problem)\P{L}/iu.test(told) ? told : `${name}: ${told}`, color: step.color, position: step.position, teacherNote: note || undefined };
+  }
   if (!raw) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 400)) || 'I couldn’t tell which problem you meant.' };
   const latex = greek() ? toGreekNotation(raw) : raw;
   const label = typeof ai.raw.label === 'string' && ai.raw.label.trim() ? ai.raw.label.trim().slice(0, 40) : undefined;
@@ -241,8 +246,31 @@ async function boardMath(prompt: string, step: VoiceAction, subject: string | un
 }
 
 /** similar_exercise: a new exercise like the one on the board; the answer goes to the teacher only. */
-export function similarExercise(step: VoiceAction, subject?: string): Promise<VoiceAction> {
-  return boardMath(EXERCISE_PROMPT, step, subject, 'An exercise like which one?');
+export async function similarExercise(step: VoiceAction, subject?: string): Promise<VoiceAction> {
+  const first = await boardMath(EXERCISE_PROMPT, step, subject, 'An exercise like which one?');
+  if (!sameNumbers(step.text ?? '', first)) return first;
+  // Live, «με άλλα νούμερα» gave the same exercise again.
+  const again = await boardMath(EXERCISE_PROMPT, step, subject, 'An exercise like which one?', 'Your last try had the very same numbers as the original: choose others.');
+  return sameNumbers(step.text ?? '', again) ? { kind: 'none', reply: 'I could only find the same exercise again. Tell me the numbers you want.' } : again;
+}
+
+/** The numbers of an exercise in order of size; the 1 and 2 of x₁ and x₂ are names. */
+const numbersOf = (t: string) => (t.replace(/_(?:\{[^{}]*\}|\d)/g, '').replace(/(\d)\{,\}(\d)/g, '$1.$2').match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => Number(n.replace(',', '.'))).sort((a, b) => a - b).join(' ');
+const sameNumbers = (was: string, made: VoiceAction) => {
+  const old = numbersOf(was);
+  return made.kind !== 'none' && old.includes(' ') && old === numbersOf(made.kind === 'write_on_board' ? made.text ?? '' : made.latex ?? '');
+};
+
+/** Sentences set as a formula («\\text{Ένα σώμα κινείται…}») are sentences: their maths goes between $ signs. */
+function toldInWords(latex: string): string {
+  const words = [...latex.matchAll(/\\text\{([^{}]*)\}/g)].map((m) => m[1]).join(' ');
+  if ((words.match(/\p{L}{2,}/gu) ?? []).length < 7) return '';
+  const flat = latex.replace(/\\(?:begin|end)\{aligned\}|(?<!\\)&/g, '').replace(/\\\\(?:\[[^\]]*\])?/g, ' ');
+  return flat.split(/(\\text\{[^{}]*\})/).map((p) => {
+    const said = /^\\text\{([^{}]*)\}$/.exec(p);
+    const maths = p.trim();
+    return said ? said[1] : maths ? (/^[.,;:]$/.test(maths) ? maths : ` $${maths.replace(/[.,;:]$/, '')}$${/[.,;:]$/.exec(maths)?.[0] ?? ''} `) : ' ';
+  }).join('').replace(/\s+([.,;:])/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
 /** give_hint: one hint or the first step, never the answer. */

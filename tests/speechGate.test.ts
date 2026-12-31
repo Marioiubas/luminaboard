@@ -137,3 +137,26 @@ test('when the teacher talks over her, only the new words decide whether she is 
   g.turnDone();
   assert.deepEqual(out.slice(2), ['Είναι', 'Σταματώ.']);
 });
+
+test('only by name: a plain instruction from the class is not for her, and she stays silent about it', () => {
+  const { g, out, wait, words } = gate();
+  g.byName = true;
+  g.heard('Σβήσε τον πίνακα!');
+  assert.equal(g.called(), false);
+  words('Τον σβήνω.');
+  g.turnDone();
+  assert.deepEqual(out, []);
+  wait(4000);
+  g.heard('Λούμινα, σβήσε τον πίνακα');
+  assert.equal(g.called(), true);
+  words('Να σβήσω όλη τη διαφάνεια;');
+  g.reported(true);
+  g.turnDone();
+  assert.deepEqual(out, ['Να σβήσω όλη τη διαφάνεια;']);
+  wait(14_000);
+  g.heard('ναι');
+  assert.equal(g.called(), true, 'her own question may be answered without her name');
+  wait(40_000);
+  g.heard('γράψε κάτι αστείο');
+  assert.equal(g.called(), false);
+});

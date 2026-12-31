@@ -15,7 +15,7 @@
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ROOT, OUT, startServer, startSeveral, postgres } = require('./lib.cjs');
+const { ROOT, OUT, startServer, startSeveral, postgres, cleanUp } = require('./lib.cjs');
 
 /** seconds: how long it takes here, to share the work evenly. own: starts its own servers. */
 const SCRIPTS = {
@@ -52,6 +52,7 @@ const SCRIPTS = {
   'ready-lesson': { seconds: 25 },
   'ready-subjects': { seconds: 90 },
   'board-tools': { seconds: 30 },
+  'classroom-board': { seconds: 25, own: true },
   quiz: { seconds: 19 },
   'question-bank': { seconds: 6 },
   'busy-server': { seconds: 12 },
@@ -190,6 +191,6 @@ async function one(name, i) {
   );
   const failed = results.filter((r) => !r.ok);
   console.log(failed.length ? `\n${failed.length} of ${results.length} failed: ${failed.map((r) => r.name).join(', ')}` : `\nAll ${results.length} passed.`);
-  if (pg?.stop) pg.stop();
+  await cleanUp();
   process.exit(failed.length ? 1 : 0);
 })();
