@@ -71,3 +71,15 @@ test('no right page is called wrong, and most mistakes are found', () => {
   assert.ok(found.length >= 0.8 * bad.length, `${found.length} of ${bad.length}`);
   assert.deepEqual(bad.filter(({ c }) => outcome(c).is === 'done').map(({ q }) => q.id), []);
 });
+
+test('short pages of 31 December: f²(x), d/dx (…), numbers, υ = x\', the tangent, a relation for f', () => {
+  // «0 | page»: right. «2 | page»: the mistake is on line 2. Lines are split by « // ».
+  const all = readFileSync(new URL('./fixtures/bare-derivatives-short.txt', import.meta.url), 'utf8').split('\n').filter(Boolean);
+  const off: string[] = [];
+  for (const row of all) {
+    const [at, page] = [Number(row.split(' | ')[0]), row.slice(row.indexOf(' | ') + 3)], c = checkSteps(page.split(' // ').join('\n'), 'el');
+    if (at === 0 ? c.first !== null : c.first !== at) off.push(page);
+  }
+  // Only a caution so far: two pieces of |x − 2| on one line.
+  assert.deepEqual(off, ["f(x) = |x-2| // f'(x) = 1 για x>2 και f'(x) = 1 για x<2"]);
+});

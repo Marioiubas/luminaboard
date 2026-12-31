@@ -50,24 +50,79 @@ export const clean = (t: string) => t
   .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '(($1)/($2))')
   .replace(/^\s*(?:[α-ωa-z]|\d{1,2})\)\s+(?=\S)/u, '').replace(/\(([^()=]*[<>≤≥≠][^()=]*)\)/g, ', $1 ,')
   .replace(/(?<=(?:με|για|όπου|αν|with|for|,)\s+)(\p{L}\d?)\s*,\s*(\p{L}\d?)\s*([<>≤≥≠])\s*(-?\d+)/gu, '$1 $3 $4, $2 $3 $4')
-  .replace(/\^\s*\{?\s*\\prime\s*\}?|\^\s*\{\s*('+)\s*\}/g, (_z, p) => p ?? "'").replace(/\^\s*('+)/g, '$1');
+  .replace(/\^\s*\{?\s*\\prime\s*\}?|\^\s*\{\s*('+)\s*\}/g, (_z, p) => p ?? "'").replace(/\^\s*('+)/g, '$1')
+  // f²(x), f^3(x): the power of f(x).
+  .replace(/(?<![\p{L}\\](?<!(?<!\p{L})x))([fghFGHφ])\s*(?:\^\s*\{?\s*([2-9])\s*\}?|([²³⁴]))\s*\(\s*([a-zα-ω])\s*\)/gu, (_z, f, k, s, v) => `(${f}(${v}))^${k ?? s.normalize('NFKC')}`);
+/** d/dx (x² + 3x), d/dx[x³]: the derivative of what is in the brackets. */
+const OPERATOR = /\\?d?frac\s*\{\s*d\s*\}\s*\{\s*d([a-zα-ω])\s*\}|(?<![\p{L}\d])\(?\s*d\s*\/\s*d([a-zα-ω])(?!\p{L})\s*\)?|\(\(d\)\/\(d([a-zα-ω])\)\)/gu;
+export const operated = (t: string): string => {
+  for (let guard = 0; guard < 4; guard++) {
+    const m = [...t.matchAll(OPERATOR)].pop();
+    if (!m) break;
+    const from = m.index + m[0].length, rest = t.slice(from), v = m[1] ?? m[2] ?? m[3], open_ = /^\s*[([]/.exec(rest);
+    if (open_) {
+      const a = from + open_[0].length - 1, b = closes(t, a);
+      // d/dx (x + 1)²: the power is meant too, and anything longer is left alone.
+      const power = b < 0 ? null : /^\s*(?:\^\s*\{?\s*\d+\s*\}?|[²³⁴⁵⁶⁷⁸⁹])\s*(?=$|=)/.exec(t.slice(b + 1));
+      if (power) { t = `${t.slice(0, m.index)}((${t.slice(a + 1, b)})${power[0].trim()})'${t.slice(b + 1 + power[0].length)}`; continue; }
+      if (b < 0 || !/^\s*(?:$|[=+\-;,.<>≤≥⇔⇒])/.test(t.slice(b + 1))) break;
+      t = `${t.slice(0, m.index)}(${t.slice(a + 1, b)})'${t.slice(b + 1)}`;
+    } else {
+      const one = /^\s*(?:(\p{L})\s*\(\s*(\p{L})\s*\)|([^=+\-<>≤≥⇔⇒,;]+?))\s*(?=$|=)/u.exec(rest);
+      if (!one || one[1] && one[2] !== v) break;
+      t = `${t.slice(0, m.index)}${one[1] ? `${one[1]}'(${v})` : `(${one[3].trim()})'`}${t.slice(from + one[0].length)}`;
+    }
+  }
+  return t;
+};
 
 const closes = (s: string, i: number): number => { let d = 0; for (; i < s.length; i++) { if ('([{'.includes(s[i])) d++; if (')]}'.includes(s[i]) && --d === 0) return i; } return -1; };
 const CALL = /^\s*(\p{L}\d?)\s*('*)\s*\(\s*([^()]*(?:\([^()]*\))?[^()]*)\s*\)\s*$/u;
 
 export function derived(c: StepCheck, text: string, lang: Lang, slips: Slips): StepCheck {
   // A function nobody gave, as in g(x) = x²·f(x): what holds for two very different ones is taken to hold.
+  c = relation(c, text, lang);
   const one = check(c, text, lang, slips, 0);
   if (!one.free) return one.c;
   const two = check(c, text, lang, slips, 1);
   return one.seen.join() === two.seen.join() && one.c.first === two.c.first && one.c.lines.every((l, i) => l.status === two.c.lines[i]?.status) ? one.c : c;
+}
+/** f'(x) = 2f(x), and under it f(x) = ce^(2x): the formula has to satisfy the relation the page starts with. */
+function relation(c: StepCheck, text: string, lang: Lang): StepCheck {
+  const rows = text.split('\n').slice(0, 40).map((t) => clean(t.slice(0, 300)).trim()), head = rows[0] ?? '';
+  const f = /(?<!\p{L}(?<!(?<!\p{L})x))([fghy])\s*'\s*\(\s*x\s*\)/u.exec(head)?.[1];
+  if (c.first !== null || !f || rows.length < 2 || rows.some((t) => ASKS.test(t) || /[;?]\s*$|[∫{}]|lim/.test(t)) || head.split('=').length !== 2 || /[<>≤≥≠⇔⇒,]/.test(head)) return c;
+  const put = (t: string) => [["\\s*'", 'Ξ'], ['', 'Ψ']].reduce((q, [k, z]) => q.replace(new RegExp(`(?<!\\p{L})(x\\s*)?${f}${k}\\s*\\(\\s*x\\s*\\)`, 'gu'), (_z, x) => `${x ? 'x·' : ''}(${z})`), t), said = put(head);
+  if (!/Ψ/.test(said) || /\p{L}\s*'|'/u.test(said) || /(?<!\p{L})[fghy]\s*\(/u.test(said)) return c;
+  const [l, r] = said.split('=').map((t) => attempt(() => parseMath(t)));
+  if (!l || !r) return c;
+  const own = new RegExp(`^(?:(?:άρα|οπότε|επομένως|so|hence|⇒|⇔)\\s*)?${f}\\s*\\(\\s*x\\s*\\)\\s*=\\s*([^=<>≤≥≠⇔⇒,;]+)$`, 'iu'), verdicts = new Map<number, 'ok' | 'wrong'>();
+  // A letter that takes a value, or a place where the relation holds, can explain a mismatch.
+  const open_ = rows.some((t) => /(?<![\p{L}\d)])[a-zα-ω]\d?\s*[=<>≤≥≠∈]/u.test(t.replace(/^y\s*=/, '')));
+  for (let i = 1; i < rows.length; i++) {
+    const m = own.exec(rows[i]), g = m && !/'/.test(m[1]) && !new RegExp(`(?<!\\p{L})${f}\\s*\\(`, 'u').test(m[1]) ? attempt(() => parseMath(m[1])) : null, d = g && attempt(() => D(g));
+    if (!g || !d) continue;
+    const by = new Map([['Ξ', d], ['Ψ', g]]), a = fill(l, by), b = fill(r, by), names = [...new Set([...variablesIn(a), ...variablesIn(b)])].filter((v) => v !== 'x');
+    let n = 0, same = 0;
+    for (let e = 0; e < 6; e++) for (const x of [0.31, 0.77, 1.43, 2.19, -0.41, -1.13]) {
+      const p: Env = { x, ...Object.fromEntries(names.map((v, j) => [v, (0.7 + ((e * 5 + j * 3) % 7) / 4) * (e % 2 && j % 2 === (e >> 1) % 2 ? -1 : 1)])) }, [u, w] = [ev(a, p), ev(b, p)];
+      if (!Number.isFinite(u) || !Number.isFinite(w)) continue;
+      n++; if (near(u, w, 1e-6) || Math.abs(u - w) < 1e-9) same++;
+    }
+    if (n > 8 && same === n) verdicts.set(i + 1, 'ok'); else if (n > 8 && !same && !open_) { verdicts.set(i + 1, 'wrong'); break; }
+  }
+  if (!verdicts.size) return c;
+  const bad = [...verdicts].find(([, v]) => v === 'wrong')?.[0] ?? null;
+  const say = lang === 'el' ? 'Αυτή η συνάρτηση δεν ικανοποιεί τη σχέση που δόθηκε: παραγωγίστε την και βάλτε την στη σχέση.' : 'This function does not satisfy the given relation: differentiate it and put it into the relation.';
+  const lines = c.lines.map((q): StepLine => { const v = verdicts.get(q.line); return !v || !/^(?:start|note|unsure|ok)$/.test(q.status) ? q : v === 'ok' ? { line: q.line, text: q.text, status: 'ok' } : { line: q.line, text: q.text, status: 'wrong', say }; });
+  return bad !== null && lines.some((q) => q.line === bad && q.status === 'wrong') ? { ...c, lines: lines.map((q) => (q.line > bad && q.status === 'ok' ? { line: q.line, text: q.text, status: 'follows' } : q)), first: bad, end: 'wrong' } : { ...c, lines };
 }
 type Slips = (f: Node) => Array<{ n: Node; el: string; en: string }>;
 const SAMPLES = [(v: string, k: number) => `exp(0.31*${v}) + ${1.3 + k * 0.7}`, (v: string, k: number) => `${2.7 + k * 0.6} + cos(0.8*${v} + ${0.5 + k * 0.4})`];
 function check(c: StepCheck, text: string, lang: Lang, slips: Slips, sample: 0 | 1): { c: StepCheck; free: boolean; seen: string[] } {
   /** Values that a mismatch rests on: they may not depend on which sample was taken. */
   const seen: string[] = [];
-  const typed = text.split('\n').slice(0, 40), rows = typed.map((t) => clean(t.slice(0, 300)));
+  const typed = text.split('\n').slice(0, 40), by_ = new Set([...text.matchAll(OPERATOR)].map((m) => m[1] ?? m[2] ?? m[3])), rows = typed.map((t) => { const q = clean(t.slice(0, 300)); return by_.size === 1 ? operated(q) : q; });
   // «Παραγωγίζω: 2αx + 1» with one function on the page is f'(x) = 2αx + 1.
   const only = [...new Set([...rows.join('\n').matchAll(/(?<!\p{L})([a-zA-Zφ])\s*'*\s*\(\s*([a-zα-ω])\s*\)\s*=/gu)].map((m) => `${m[1]}'(${m[2]})`))], renamed = new Set<number>();
   if (only.length === 1) rows.forEach((t, i) => {
@@ -84,7 +139,12 @@ function check(c: StepCheck, text: string, lang: Lang, slips: Slips, sample: 0 |
   if (path) {
     const from = rows.findIndex((t) => new RegExp(`(?<!\\p{L})${path[1]}\\s*\\(\\s*t\\s*\\)\\s*=`, 'u').test(t));
     if (rows.some((t, i) => i > from && /(?<!\p{L})[υvu]\s*\(\s*t\s*\)\s*=/u.test(t)) && !rows.slice(0, from).some((t) => /[υvuαa]\s*\(/u.test(t)))
-      rows.forEach((t, i) => { if (i > from) rows[i] = t.replace(/(?<!\p{L})([υvuαa])(?=\s*\(\s*[^()]+\)\s*[=<>≤≥])/gu, (_z, f) => `${path[1]}${/[αa]/.test(f) ? "''" : "'"}`); });
+      rows.forEach((t, i) => {
+        if (i <= from) return;
+        rows[i] = t.replace(/(?<!\p{L})[υvu]\s*'(?=\s*\(\s*t\s*\))/gu, `${path[1]}''`).replace(/(?<!\p{L})([υvuαa])(?=\s*\(\s*[^()]+\)\s*[=<>≤≥])/gu, (_z, f) => `${path[1]}${/[αa]/.test(f) ? "''" : "'"}`);
+        // υ(t) = x'(t) = …: one name for the same thing.
+        for (let k = 0; k < 2; k++) rows[i] = rows[i].replace(/(\p{L}'+)\s*\(\s*t\s*\)\s*=\s*\1\s*\(\s*t\s*\)\s*=/gu, '$1(t) =');
+      });
   }
   const whole = rows.join('\n');
   // An equation of x and y(x) whose terms nobody follows is not finished work.
@@ -98,6 +158,9 @@ function check(c: StepCheck, text: string, lang: Lang, slips: Slips, sample: 0 |
   const moving = new Set([...whole.matchAll(/(?<!\p{L})([a-zα-ω])\s*(?:'|\(\s*t\s*\)\s*=)/gu)].map((m) => m[1]).filter((v) => /[a-zα-ω]/u.test(v)));
   const declared = new Set([...whole.matchAll(/(?<!\p{L})(\p{L}\d?)\s*'*\s*\(\s*(?:[a-zα-ω]\d?)\s*\)\s*=/gu)].map((m) => m[1]));
   let main = [...whole.matchAll(/(?<!\p{L})\p{L}\d?\s*'*\s*\(\s*([a-zα-ω])\s*\)\s*=/gu)][0]?.[1] ?? (/(?<!\p{L})x|x(?!\p{L})/u.test(whole) ? 'x' : /(?<!\p{L})t|t(?!\p{L})/u.test(whole) ? 't' : null);
+  // (3)' = 0, (e³)' = 0: a number, with no variable at all.
+  if (!main && /^\s*\((?:[\d\s.,+\-*·/^√()²³⁴]|sqrt|π|ln|e)+\)\s*'\s*=/m.test(rows.join('\n'))) main = 'x';
+  if (by_.size && (by_.size > 1 || !by_.has(main ?? ''))) return { c, free: false, seen };
   if (!main) return { c, free: false, seen };
   rows.forEach((t, i) => {
     rows[i] = t.replace(new RegExp(`(?<!\\p{L})${main}\\s*∈\\s*([[(])([^,;()[\\]]+)[,;]([^,;()[\\]]+)([\\])])`, 'gu'), (_z, a, x, y, b) => (/∞/.test(x) && /∞/.test(y) ? `${main}∈R` : span(main!, a, x, y, b)))
@@ -380,7 +443,10 @@ function check(c: StepCheck, text: string, lang: Lang, slips: Slips, sample: 0 |
           const d = B('-', s.sides[0].node!, s.sides[1].node!), f0 = work.fn.defs[work.fn.defs.length - 1].n, f1 = derive(f0, 1);
           const is = spots.slice(-3).map((q) => { if (!f1) return null; const by = new Map([[main!, q]]), line = B('+', fill(f0, by), B('*', fill(f1, by), B('-', { k: 'var', name: main! }, q))), on = fill(d, new Map([['y', line]])); return compare(B('+', on, N(1)), N(1), null, [], values.size > 0); });
           const straight = new Set(spots.map((q) => envs(false).slice(0, 2).map((e) => ev(q, e).toFixed(6)).join())).size === 1;
-          if (is.includes('same')) marks.push('ok'); else if (straight && is.every((q) => q === 'no') && /(?:^|[^\p{L}])(?:ε|\(ε\))\s*:|εφαπτομ|tangent/iu.test(`${rows[i - 1] ?? ''} ${t}`)) no(['Αυτή δεν είναι η εφαπτομένη στο σημείο αυτό: $y-f(x_0)=f\'(x_0)(x-x_0)$.', 'This is not the tangent at that point: $y-f(x_0)=f\'(x_0)(x-x_0)$.']); else marks.push(null);
+          // y − 2 = 2(x + 1) under f(1) = 2 and f'(1) = 2: the slope and one of the two coordinates are this point's.
+          const form = /^\s*y\s*(?:([-+])\s*([\d.,/]+))?\s*=\s*([^x]*?)\s*[·*]?\s*\(\s*x\s*([-+])\s*([\d.,/]+)\s*\)\s*$/.exec(s.text.replace(/−/g, '-')), num = (q: string | undefined, sign: string | undefined, no_: number) => { const n = q === undefined ? null : attempt(() => parseMath(q)); return q === undefined ? no_ : n ? ev(n, {}) * (sign === '-' ? 1 : -1) : NaN; };
+          const theirs = Boolean(form && f1 && [...letters].every((v) => v === 'y') && !/κάθετ|παράλληλ|normal|parallel|perpendic/iu.test(whole) && (() => { const x0 = ev(spots[spots.length - 1], {}), m = /^\s*-?\s*$/.test(form[3]) ? Number(`${form[3].trim()}1`) : ev(attempt(() => parseMath(form[3])) ?? N(NaN), {}), [a, b] = [num(form[5], form[4], 0), num(form[2], form[1], 0)]; return near(m, ev(f1, { [main!]: x0 }), 1e-6) && (near(a, x0, 1e-6) || near(b, ev(f0, { [main!]: x0 }), 1e-6)); })());
+          if (is.includes('same')) marks.push('ok'); else if (theirs && straight && is.every((q) => q === 'no')) no(['Αυτή δεν είναι η εφαπτομένη στο σημείο αυτό: $y-f(x_0)=f\'(x_0)(x-x_0)$.', 'This is not the tangent at that point: $y-f(x_0)=f\'(x_0)(x-x_0)$.']); else if (straight && is.every((q) => q === 'no') && /(?:^|[^\p{L}])(?:ε|\(ε\))\s*:|εφαπτομ|tangent/iu.test(`${rows[i - 1] ?? ''} ${t}`)) no(['Αυτή δεν είναι η εφαπτομένη στο σημείο αυτό: $y-f(x_0)=f\'(x_0)(x-x_0)$.', 'This is not the tangent at that point: $y-f(x_0)=f\'(x_0)(x-x_0)$.']); else marks.push(null);
           continue;
         }
         const primed = /\)\s*'/.test(s.sides[0].text) && s.rels.every((r) => r === '=');
