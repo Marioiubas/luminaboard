@@ -41,7 +41,8 @@ import { besideOrAboutIt, withoutBeside } from '../../shared/boardWords';
 import { placeRule } from './placeRule';
 import { asksForSquare, shapeRule } from './shapeRule';
 import { byItsWords, markIt, titleSaid } from './byItsWords';
-import { connectRule, keepOnly, moveRule, numberLines, showIt, signBeside, unmark, upperCase } from './moveRule';
+import { connectRule, keepOnly, markNamed, moveRule, numberLines, showIt, signBeside, unmark, upperCase } from './moveRule';
+import { groupSaid } from './groupRule';
 import { copiesIt, namedItem } from './itemRule';
 import { notWords, twoLists } from './notWords';
 import { howWritten, madeSo, severalOf, withHow } from './howWritten';
@@ -187,8 +188,12 @@ const TO_BE_DONE_EN = /\s(?:step by step|in detail)$|\sas an? (?:fraction|decima
 /** "Remember units", "Check the steps": an order to the class, in the teacher's own words. */
 const TO_THE_CLASS_EN = /^(?:remember|check|bring|mind|revise|study|read|finish|submit|review|learn)\s/i;
 const wantsContentEn = (body: string) => !HOMEWORK_EN.test(body) && !TO_THE_CLASS_EN.test(body) && [TO_BE_DONE_EN, ASKS_FOR_CONTENT_EN, SO_MANY_EN, TO_WORK_ON_EN, MORE_OF_IT_EN].some((r) => r.test(body));
+/** "The solution under it", "its answer next to it": the place said at the end is no part of what is asked for. */
+const PLACE_AT_END_EN = /\s+(?:right |just )?(?:(?:under|below|beneath|underneath|above|over|beside|next to|near|after)(?: (?:it|this|that|them|the (?:exercise|problem|question|text|formula|drawing|graph|diagram|definition|example)))?|at the (?:side|bottom|top)|here)$/i;
+const ONLY_A_PLACE_EN = /^(?:(?:right |just )?(?:under|below|beneath|underneath|above|over|beside|next to|near|after)(?: (?:it|this|that|them|the (?:exercise|problem|question|text|formula|drawing|graph|diagram|definition|example)))?|at the (?:side|bottom|top)|here|again)$/i;
+const ITS_OWN_EN = /^(?:its|the|their|a|an)\s+(?:full |complete |short |detailed )?(?:solution|answer|formula|equation|definition|explanation|proof|method|working|derivation|steps?|units?|meaning|symbols?|result)(?:\s+(?:step by step|in detail|in (?:one|a) (?:sentence|line)))?$/i;
 /** Probably a request, but "a body falls from ten metres" is not: the AI decides, and without it the words are copied. */
-const maybeWantsContent = (body: string) => (hasGreek(body) ? maybeWantsContentEl(body) : (COUNTED_EN.test(body) && !A_SENTENCE_EN.test(body.split(/\b(?:that|which|who)\b/i)[0])) || /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
+const maybeWantsContent = (body: string): boolean => (!hasGreek(body) && ITS_OWN_EN.test(body.replace(PLACE_AT_END_EN, ''))) || (hasGreek(body) ? maybeWantsContentEl(body) : (COUNTED_EN.test(body) && !A_SENTENCE_EN.test(body.split(/\b(?:that|which|who)\b/i)[0])) || /^(?:what|where|when|why|who|which|how)\b/i.test(body) || (!HOMEWORK_EN.test(body) && A_THING_EN.test(body) && !A_SENTENCE_EN.test(body)));
 
 function matchEnglish(t: string, raw: string): VoiceAction | null {
   if (!t) return { kind: 'none', reply: 'Say a command after “Lumina”.' };
@@ -298,6 +303,8 @@ function matchEnglish(t: string, raw: string): VoiceAction | null {
   );
   if (formula) {
     const what = formula[1].trim();
+    // "The formula under it": which one, the slide says.
+    if (ONLY_A_PLACE_EN.test(what)) return null;
     if (what) return { kind: 'write_formula', text: what.slice(0, 200) };
   }
 
@@ -459,6 +466,8 @@ export function namedFormula(text: string): VoiceAction | null {
   // "the quadratic equation" is ax² + bx + c = 0, not the formula for its roots.
   if (!name || NOT_ITS_NAME.test(name) || /\bquadratic equation\b/i.test(name) || !/\b(?:formula|equation|law|theorem|rule|identity)\b/i.test(name)) return null;
   if (findCommonFormula(name)) return { kind: 'write_formula', text: name };
+  // "Exercise under the second formula": a place, not a name.
+  if (/\b(?:under|below|above|over|beside|next to|near|around|in|on|and)\b/i.test(name)) return null;
   return /^(?:[\p{L}'’-]+\s+){1,4}formula$/iu.test(name) ? { kind: 'write_formula', text: name } : null;
 }
 /** "write Hooke's law", "write the quadratic equation": a name of a rule. The AI decides; without it the words are copied. */
@@ -549,8 +558,8 @@ const IT_COLORS: Array<[RegExp, NonNullable<VoiceAction['color']>]> = [
 export function restyleIt(text: string, room: Pick<RoomState, 'pages' | 'currentPageId'> & Partial<Pick<RoomState, 'pinnedWidgets'>>, pointed: Pointed): VoiceAction | null {
   const t = foldGreek(text).replace(/[.!,;'’]+/g, ' ').replace(/\s+/g, ' ').trim();
   const m =
-    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε (?:τα γραμματα|το κειμενο|τη γραμματοσειρα)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο )?((?:πιο )?\S+)(?: και (?:λιγο )?((?:πιο )?\S+))?$/.exec(t) ||
-    /^(?:make|turn|colou?r) (?:it|this|that|the (?:text|letters|writing|font)) (?:a (?:bit|little) )?(\S+)(?: and (?:a (?:bit|little) )?(\S+))?$/.exec(t);
+    /^(?:καν(?:ε)? ?(?:το|τη|την|τον)|κανε (?:τα γραμματα|το κειμενο|τη γραμματοσειρα)|κανε αυτ[οη]ν?|βαψ(?:ε)? ?(?:το|τη|την|τον)) (?:λιγο |πολυ |κι αλλο |ακομα )?((?:πιο )?\S+)(?: και (?:λιγο )?((?:πιο )?\S+))?$/.exec(t) ||
+    /^(?:make|turn|colou?r) (?:it|this|that|the (?:text|letters|writing|font)) (?:a (?:bit|little|lot) |much |even )?(\S+)(?: and (?:a (?:bit|little) )?(\S+))?$/.exec(t);
   if (!m) return null;
   const said = [m[1], m[2]].filter(Boolean), colorOf = (w: string) => IT_COLORS.find(([re]) => re.test(w))?.[1];
   const sizeOf = (w: string): 'bigger' | 'smaller' | undefined => /^(?:μεγαλυτερ[οηα]|πιο μεγαλ[οηα]|bigger|larger)$/.test(w) ? 'bigger' : /^(?:μικροτερ[οηα]|πιο μικρ[οηα]|smaller)$/.test(w) ? 'smaller' : undefined;
@@ -653,6 +662,8 @@ export function oneByOne(text: string, room: RoomState, parts = 4, last?: VoiceA
     const two = [text.slice(0, m.index), `${verb}${text.slice(m.index + m[0].length)}`].map((s) => instantAction(s, room).action ?? headingAt(s));
     if (two.every((s) => s && /^write_(?:on_board|formula)$/.test(s.kind)) && ((two[0]!.position && two[1]!.position) || (two[0]!.color && two[1]!.color) || (two[0]!.near && two[1]!.near && two[0]!.near !== two[1]!.near))) return two as VoiceAction[];
   }
+  const group = asksForMore(text) ? null : groupSaid(text, room, (said, only) => instantAction(said, only).action);
+  if (group) return group;
   const numbered = numberLines(text, room);
   if (numbered) return numbered;
   // «Κάνε όλα τα κείμενα μπλε», "make all the text bigger".
@@ -1162,10 +1173,13 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   if (link) return { action: link };
   const byWords = asksForMore(text) ? null : byItsWords(text, room);
   if (byWords && 'action' in byWords) return byWords;
+  const marked = byWords || asksForMore(text) ? null : markNamed(text, room, pointedElement(room, pointed)?.id);
+  if (marked) return { action: marked };
   const item = byWords?.item ?? (asksForMore(text) ? null : namedItem(text, room));
   if (item) {
     const it = { touchedId: item.id ?? room.pages.find((p) => p.id === room.currentPageId)?.elements.at(-1)?.id };
-    const position = placeOfIt(item.said);
+    // The title stays at the top: «στο κέντρο» is the middle of its line.
+    const said = placeOfIt(item.said), AT_TOP = { center: 'top', left: 'top-left', right: 'top-right' } as const, position = said && said in AT_TOP && /(?:^| )(?:τιτλο|επικεφαλιδα|title|heading)(?: |$)/.test(foldGreek(text)) ? AT_TOP[said as keyof typeof AT_TOP] : said;
     const step: VoiceAction | null = item.copy ? { kind: 'copy_element', elementId: item.id } : position ? { kind: 'move_element', elementId: item.id, position } : deleteIt(item.said, room, it) ?? restyleIt(item.said, room, it) ?? (it.touchedId ? placeRule(item.said, room, { ids: [it.touchedId] }) : null);
     // Two of that name: the AI sees the whole slide.
     if (step) return { action: item.id ? step : null };

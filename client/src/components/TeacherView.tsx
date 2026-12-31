@@ -241,7 +241,7 @@ import type { ArrangeHow, InstrumentKind } from '@shared/voiceTools';
 import { arrangeItems } from '../utils/arrange';
 import { BoardHistory, type HistoryOps } from '../utils/boardHistory';
 import { drawnWith, laidOn, newInstrument, withSettings, type Instrument } from '../utils/instruments';
-import { clearOf, hull, listUnder, ticksBeside, resized, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
+import { clearOf, hull, listUnder, ticksBeside, resized, pushedDown, copiesOf, coverAfterFirstLine, coverFor, coversToShow, isCover, partOfSlide, sideBySide, standOut, asColumns, asStickies, coversOn, lidsMoved, lidsOf, notesInRows, notesOn, stickyText, coversOfLines, fittedText, linesBox, markWord, markedOn, marksThatFollow, isMark, throwIt, withLabel } from '../utils/boardTools';
 import { isOrganised } from '@shared/diagram/organise';
 import { isExact } from '@shared/diagram/exact';
 import { OrganiseModal } from './OrganiseModal';
@@ -3778,6 +3778,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         }
         if (a.color || a.size) next = restyleElement(next, getElementBounds(next), { color: voiceColor(a.color), size: a.size });
         if (next === el) return info(t('Nothing to change'));
+        // Bigger, in a column of lines: those under it make room.
+        const down = a.size && (next.kind === 'text' || next.kind === 'math') ? pushedDown(el, next, onSlide(), getElementBounds) : null;
+        if (down) {
+          const were = onSlide().filter((x) => down.some((d) => d.id === x.id)), sized = next;
+          [...down, sized].forEach(put);
+          return done(t('Changed it'), () => [...were, el].forEach(put), undefined, el.id);
+        }
         if (a.size) next = resized(el, next, onSlide(), getElementBounds);
         if (next === el) return info(t('It is as big as the slide allows'));
         send({ type: 'board:element_add', pageId: here, element: next });
@@ -3788,13 +3795,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const other = a.near ? findElement(a.near) : undefined;
         if (!el || (a.near ? !other : !a.position && !a.nudge)) return info(t('That item is no longer on the slide'));
         // What is written inside a shape goes with it.
-        const group = [...withLabel(el, onSlide(), getElementBounds), ...ticksBeside(el, onSlide(), getElementBounds)], from = getElementBounds(el), rest = onSlide().filter((o) => !group.some((g) => g.id === o.id));
+        const withAll = (e: BoardElement) => [...withLabel(e, onSlide(), getElementBounds), ...ticksBeside(e, onSlide(), getElementBounds), ...coversOn(e, onSlide())];
+        const group = withAll(el), from = getElementBounds(el), rest = onSlide().filter((o) => !group.some((g) => g.id === o.id));
         const carry = (all: BoardElement[], moved: BoardElement) => {
           const [was, now] = [all[0], moved].map(getElementBounds);
           [moved, ...all.slice(1).map((g) => translateElement(g, now.x - was.x, now.y - was.y))].forEach(put);
         };
         if (other && a.swap) {
-          const pair = [...withLabel(other, onSlide(), getElementBounds), ...ticksBeside(other, onSlide(), getElementBounds)], there = getElementBounds(other);
+          const pair = withAll(other), there = getElementBounds(other);
           // Two headings on one line: each takes along the list under it.
           const lists = Math.abs(there.y - from.y) < 30 ? [listUnder(el, onSlide(), getElementBounds), listUnder(other, onSlide(), getElementBounds)] : [[], []];
           if (lists[0].length || lists[1].length) {
@@ -3805,7 +3813,14 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             });
             return done(t('They changed places'), () => all.flat().forEach(put), undefined, el.id);
           }
-          const free = rest.filter((o) => !pair.some((g) => g.id === o.id));
+          // One under the other: the lower one ends where it ended, so that a taller one does not lie on the next.
+          const above = from.y + from.h <= there.y + 8, below = there.y + there.h <= from.y + 8, stacked = (above || below) && Math.min(from.x + from.w, there.x + there.w) > Math.max(from.x, there.x);
+          if (stacked) {
+            carry(group, translateElement(el, there.x - from.x, (above ? there.y + there.h - from.h : there.y) - from.y));
+            carry(pair, translateElement(other, from.x - there.x, (above ? from.y : from.y + from.h - there.h) - there.y));
+            return done(t('They changed places'), () => [...group, ...pair].forEach(put), undefined, el.id);
+          }
+          const free = rest.filter((o) => !pair.some((g) => g.id === o.id) && !((o.kind === 'shape' || o.kind === 'stroke') && o.markOf && [el.id, other.id].includes(o.markOf.id)));
           const first = clearOf(translateElement(el, there.x - from.x, there.y - from.y), el, free, getElementBounds);
           carry(group, first);
           carry(pair, clearOf(translateElement(other, from.x - there.x, from.y - there.y), other, [...free, first], getElementBounds));

@@ -832,10 +832,24 @@ export function hitTestElement(el: BoardElement, pt: Point, radius = 18): boolea
  * Board size of a typeset formula, as the overlay draws it: KaTeX at 0.72 × fontSize (× 1.21 em),
  * plus the padding and the label, which keep their size on the screen (so they take more of a small board).
  */
+/** The name over a formula as wide as its letters are, on a board at its usual size. */
+function labelWidth(label: string): number {
+  const ctx = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!ctx) return label.length * 10;
+  ctx.font = '600 15.7px "Plus Jakarta Sans", "Manrope", system-ui, sans-serif';
+  return ctx.measureText(label).width * 1.05 + 4;
+}
+const labelWidths = new Map<string, number>();
 export function mathBoxSize(el: MathElement): { w: number; h: number } {
   const em = (el.fontSize || 28) * 0.72 * 1.21;
   const size = formulaEms(el.latex);
-  const label = el.label ? Math.min(el.label.length * 10, 700) : 0;
+  let label = el.label ? labelWidths.get(el.label) : 0;
+  if (label === undefined) {
+    label = labelWidth(el.label!);
+    // Before the letters have arrived they are measured with others.
+    if (typeof document === 'undefined' || document.fonts?.status === 'loaded') labelWidths.set(el.label!, label);
+  }
+  label = Math.min(label, 700);
   const w = Math.min(1100, Math.max(70, size.w * em * 1.03 + 42, label + 42));
   const h = size.h * em + 27 + (el.label ? 26 : 0);
   return { w: Math.round(w), h: Math.round(h) };

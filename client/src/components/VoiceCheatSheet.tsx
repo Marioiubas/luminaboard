@@ -75,6 +75,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, cover the lines one by one'), does: t('Each line gets its own cover; “show the next one” uncovers them in order. Or “hide the words limit and continuity” for blanks to fill') },
       { say: t('Lumina, underline the title and circle the result'), does: t('Marker, frame, circle, underline or crossed out') },
       { say: t('Lumina, underline the word limit in red'), does: t('Only that word of what is written. A short text is called by its own words: “circle Pros”, “write cheap under Pros”. Also “remove the underline”, “change the word … to …”') },
+      { say: t('Lumina, put the second formula in a box'), does: t('An item by what it is: the first, the second, the last, or all of them. Also “make the formulas blue”, “hide the definition”, “swap the two formulas”, “centre the title”') },
       { say: t('Lumina, put Pros under Cons'), does: t('Two items by their words or by what they are. Also “swap Pros and Cons”, “move the triangle a bit to the left”, “draw a red arrow from Pros to Cons”, “put a tick next to Pros”') },
       { say: t('Lumina, write apple, pear and banana as a list'), does: t('Also “as a numbered list”, “one under the other”, “15 in Roman numerals”'), tryable: true },
       { say: t('Lumina, draw a red arrow pointing up'), does: t('Also a circle, square, rectangle, triangle or line, with its colour, size and place, and words in it: “a small blue square that says A at the top right”'), tryable: true },

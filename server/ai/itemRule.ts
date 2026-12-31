@@ -36,6 +36,10 @@ const NOUNS: Array<{ noun: string; find: (els: Els) => Els; /** With an experime
   { noun: 'τυπο|μαθηματικο τυπο|εξισωση|formula|equation', find: (els) => els.filter((e) => e.kind === 'math') },
   { noun: 'κειμενο|text', find: (els) => els.filter((e) => e.kind === 'text' && !e.boxColor && WORDS.test(e.text)) },
   { noun: 'αυτοκολλητο(?: (?:χαρτακι|σημειωμα))?|χαρτακι|sticky(?: note)?|post-?it', find: (els) => els.filter((e) => e.kind === 'text' && e.boxColor) },
+  // «Ταχύτητα είναι …», or what is called one; two of them: the AI.
+  { noun: 'ορισμο|definition', find: (els) => { const texts = els.filter((e) => e.kind === 'text' && !e.boxColor), called = texts.filter((e) => e.kind === 'text' && /^\W*(?:ορισμοσ|definition)(?!\p{L})/u.test(foldGreek(e.text))); return called.length ? called : texts.filter((e) => e.kind === 'text' && e.text.trim().split(/\s+/).length > 4 && /(?<!\p{L})(?:ειναι|ονομαζ\p{L}+|λεγ(?:εται|ονται)|οριζ(?:εται|ονται)|is|are|means|called)(?!\p{L})/u.test(foldGreek(e.text).split('\n')[0])); } },
+  // «Παράδειγμα: …», alone: with a formula under it, more than the text is meant.
+  ...['παραδειγμα|example', 'ασκηση|exercise', 'θεωρημα|theorem', 'συμπερασμα|conclusion', 'ερωτηση|question'].map((noun) => ({ noun, find: (els: Els): Els => els.filter((e) => e.kind === 'text' && !e.boxColor && new RegExp(`^\\P{L}*(?:${noun})(?!\\p{L})`, 'u').test(foldGreek(e.text)) && !els.some((o) => o !== e && (o.kind === 'math' || o.kind === 'text') && Math.abs(o.x - e.x) < 60 && o.y > e.y && o.y - e.y < 60 + e.fontSize * 1.4 * e.text.split('\n').length)) })),
   // The one with the largest letters.
   { noun: 'τιτλο|επικεφαλιδα|title|heading', find: (els) => { const texts = els.flatMap((e) => (e.kind === 'text' && !e.boxColor && WORDS.test(e.text) ? [e] : [])), most = Math.max(...texts.map((e) => e.fontSize)); return texts.filter((e) => e.fontSize === most); } },
 ];
@@ -48,7 +52,8 @@ const DELETE = of('σβησε|διαγραψε|βγαλε|αφαιρεσε|πε�
 const COPY = of('αντεγραψε|κανε αντιγραφο|διπλασιασε|copy|duplicate', '');
 const COPY_IT = new RegExp(`^${POLITE}(?:αντεγραψε ?(?:το|την?|τον|αυτο)|κανε (?:ενα )?αντιγραφο(?: του| τησ)?|(?:copy|duplicate) (?:it|this|that)|make a copy(?: of (?:it|this|that))?)$`);
 const GROW = of('μεγαλωσε|μεγεθυνε|enlarge|grow', '(?: λιγο| a (?:bit|little))?'), SHRINK = of('μικρυνε|μικραινε|shrink', '(?: λιγο| a (?:bit|little))?');
-const MAKE = of('κανε|βαψε|χρωματισε|make|turn|colou?r|paint', ' (?:λιγο |a (?:bit|little) )?(?:χρωμα )?((?:πιο )?\\S+(?: (?:και|and) (?:λιγο |a (?:bit|little) )?(?:πιο )?\\S+)?)');
+const CENTRE = of('κεντραρε|κεντραρισε|cent(?:re|er)', '');
+const MAKE = of('κανε|βαψε|χρωματισε|make|turn|colou?r|paint', ' (?:λιγο |πολυ |κι αλλο |ακομα |a (?:bit|little|lot) |much |even )?(?:χρωμα )?((?:πιο )?\\S+(?: (?:και|and) (?:λιγο |a (?:bit|little) )?(?:πιο )?\\S+)?)');
 const MOVE = of('μετακινησε|μεταφερε|πηγαινε|παρε|τραβα|σπρωξε|στειλε|βαλε|φερε|move|put|send|drag|place|shift|push|bring', ' (.+)');
 
 /** «Το κίτρινο αυτοκόλλητο», «το αυτοκόλλητο Μάζα»: which one, and the sentence with nothing but «το αυτοκόλλητο». */
@@ -73,10 +78,25 @@ function ofColour({ t, elements }: { t: string; elements: Els }): { t: string; e
 }
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** «Τρίγωνο», "graph": the only one of that name on the slide. */
+/** As they are read: from the top, and from the left on one row. */
+const asRead = (els: Els): Els => { const at = (e: BoardElement): [number, number] => (e.kind === 'stroke' ? [0, 0] : 'x1' in e ? [Math.min(e.x1, e.x2), Math.min(e.y1, e.y2)] : [e.x, e.y]); return [...els].sort((a, b) => { const [p, q] = [at(a), at(b)]; return Math.abs(p[1] - q[1]) > 30 ? p[1] - q[1] : p[0] - q[0]; }); };
+const NTH: Array<[string, number]> = [['πρωτ(?:ο|η|ον|ην)|first', 0], ['δευτερ(?:ο|η|ον|ην)|second', 1], ['τριτ(?:ο|η|ον|ην)|third', 2], ['τεταρτ(?:ο|η|ον|ην)|fourth', 3], ['τελευται(?:ο|α|ον|αν)|last', -1]];
+/** «Τον δεύτερο τύπο», "the last arrow": that one of its kind, and the sentence without the number. A line may be one of a text. */
+function numbered(t: string, elements: Els): { t: string; elements: Els } {
+  const m = new RegExp(`(?<=^|(?:^| )(?:το|την?|τον|του|τησ|στ(?:ο|ον|η|ην)|the) )(${NTH.map(([w]) => w).join('|')}) (${NOUNS.map((n) => n.noun).filter((n) => !/γραμμη/.test(n)).join('|')})(?= |$)`, 'u').exec(t);
+  if (!m) return { t, elements };
+  const nth = NTH.find(([w]) => new RegExp(`^(?:${w})$`, 'u').test(m[1]))![1], alike = asRead(NOUNS.find((n) => new RegExp(`^(?:${n.noun})$`, 'u').test(m[2]))!.find(elements)), one = alike.at(nth);
+  return { t: t.slice(0, m.index) + t.slice(m.index + m[1].length + 1), elements: elements.filter((e) => e === one || !alike.includes(e)) };
+}
+/** Every item of that name, as they are read. */
+export function itemsCalled(name: string, elements: BoardElement[]): BoardElement[] {
+  const { t, elements: left } = numbered(name, elements.filter(own));
+  return asRead(NOUNS.find((n) => new RegExp(`^(?:${n.noun})$`, 'u').test(t))?.find(left) ?? []);
+}
+/** «Τρίγωνο», "graph", «δεύτερο τύπο»: the only one of that name on the slide. */
 export function itemCalled(name: string, elements: BoardElement[]): BoardElement | undefined {
-  const found = NOUNS.find((n) => new RegExp(`^(?:${n.noun})$`, 'u').test(name))?.find(elements.filter(own));
-  return found?.length === 1 ? found[0] : undefined;
+  const found = itemsCalled(name, elements);
+  return found.length === 1 ? found[0] : undefined;
 }
 
 export const copiesIt = (text: string): boolean => COPY_IT.test(plainSaid(text));
@@ -86,7 +106,7 @@ export function namedItem(text: string, room: RoomState): NamedItem | null {
   if (!said0 || said0.split(' ').length > 12) return null;
   const all = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter(own);
   if (!all.length) return null;
-  const { t, elements } = ofColour(oneSticky(said0, all));
+  const coloured = ofColour(oneSticky(said0, all)), { t, elements } = numbered(coloured.t, coloured.elements);
   const el = /[α-ω]/.test(t), it = el ? 'το' : 'it';
   const as = (re: RegExp, said: (rest: string) => string, copy?: boolean): NamedItem | null | undefined => {
     const m = re.exec(t);
@@ -101,6 +121,7 @@ export function namedItem(text: string, room: RoomState): NamedItem | null {
     [COPY, () => '', true],
     [GROW, () => (el ? 'κανε το μεγαλυτερο' : 'make it bigger')],
     [SHRINK, () => (el ? 'κανε το μικροτερο' : 'make it smaller')],
+    [CENTRE, () => (el ? 'μετακινησε το στο κεντρο' : 'move it to the center')],
     [MAKE, (rest) => `${el ? 'κανε' : 'make'} ${it} ${rest}`],
     [MOVE, (rest) => `${el ? 'μετακινησε' : 'move'} ${it} ${rest}`],
   ] as Array<[RegExp, (rest: string) => string, boolean?]>) {
