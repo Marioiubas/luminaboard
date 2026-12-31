@@ -4223,7 +4223,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
         const added: BoardElement[] = [arrow];
         if (a.label) {
           const fontSize = 24;
-          added.push({
+          const words: TextElement = {
             id: `vtx-${Math.random().toString(36).slice(2, 9)}`,
             kind: 'text',
             x: Math.round((arrow.x1 + arrow.x2) / 2 + 10),
@@ -4233,7 +4233,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
             fontSize,
             fontWeight: 'normal',
             createdAt: Date.now(),
-          });
+          };
+          const size = drawnBounds(words);
+          added.push({ ...words, ...nearSpot(onSlide(), arrow, 'over', size.w, size.h) });
         }
         added.forEach((element) => send({ type: 'board:element_add', pageId: here, element }));
         return done(a.shape === 'line' ? t('Connected them with a line') : t('Connected them with an arrow'), () => added.forEach((el) => send({ type: 'board:element_delete', pageId: here, elementId: el.id })), undefined, arrow.id);

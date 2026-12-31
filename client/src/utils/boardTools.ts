@@ -245,7 +245,8 @@ export function ticksBeside(el: BoardElement, elements: BoardElement[], bounds: 
   const b = bounds(el);
   return elements.filter((o) => {
     if (o.id === el.id || o.kind !== 'text' || o.boxColor || !/^[✓✔✗✘★?]$/u.test(o.text.trim())) return false;
-    const m = bounds(o), mid = m.y + m.h / 2, gap = Math.max(m.x - b.x - b.w, b.x - m.x - m.w);
+    // The box of a single letter is wider than the letter: at the left of an item it would reach over it.
+    const box = bounds(o), m = { ...box, w: Math.min(box.w, o.fontSize * 0.7) }, mid = m.y + m.h / 2, gap = Math.max(m.x - b.x - b.w, b.x - m.x - m.w);
     // Another item may be nearer to it.
     return mid > b.y - 12 && mid < b.y + b.h + 12 && gap > -20 && gap < 48;
   });
