@@ -133,6 +133,8 @@ function linked(c: StepCheck, text: string, lang: Lang, listen: boolean, state: 
   if (!timed.size && (![...primed].some((v) => /\p{Ll}/u.test(v)) && !/\p{L}\s*\/\s*(?:s|sec|min|h)(?!\p{L})/u.test(page) || !/ρυθμ|(?<!\p{L})rate/iu.test(page) && /'[ \t]*[²³^]/.test(page) || /\p{L}(?:\d|[₀-₉]|_\S+)\s*'|(?<!\p{L})P\s*\(\s*[A-ZΑ-Ω]\s*'|κρούσ|συγκρού|collision|(?<!\p{L})(?:μετά|after)(?!\p{L})/iu.test(page) || /\p{Lu}'[ \t]*[·*]?[ \t]*\p{Lu}[ \t]*'/u.test(page))) return c;
   const moving = new Set([...timed, ...primed].filter((v) => v !== 't'));
   if (moving.size < 2 || /''/.test(page)) return c;
+  // x(t), υ(t) = x'(t), α(t) = υ'(t): one motion, not linked quantities. Its derivatives were already compared.
+  if ([...moving].every((v) => /^[xsyυvuαa]$/u.test(v)) && [...moving].some((v) => /^[υvu]$/u.test(v)) && [...moving].filter((v) => /^[xsy]$/.test(v)).length === 1 && new RegExp(`(?<!\\p{L})[υvu]\\s*\\(\\s*t\\s*\\)\\s*=\\s*[xsy]\\s*'\\s*\\(\\s*t\\s*\\)`, 'u').test(page)) return c;
 
   const of = new Set<string>();
   // E(x) = 90x − x² with x(t): what depends on x changes too.

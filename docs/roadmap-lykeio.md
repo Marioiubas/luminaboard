@@ -176,7 +176,16 @@ Measured on two sets of pages written and checked by others, each before it was 
 | 10 (150 pages) | 9 → 39 of 60 | 3 → 1 of 90 | 525 → 127 of 722 |
 
 What each set showed was then fixed, so on these two sets the numbers are now better (121 of 130 caught, no right page called wrong); set 10 is the honest guide for new pages: about two mistakes in three. Both are tests
-(`tests/fixtures/bare-derivatives.json`). Still not judged: a relation given for an unknown function ($f'(x)=2f(x)$), integrals with letters.
+(`tests/fixtures/bare-derivatives.json`). Still not judged: integrals with letters.
+
+Looked at again on 31 December with two new sets of short pages, each measured before anything was changed for it (`tests/fixtures/bare-derivatives-short.txt`, written by the AI that writes the checker, so easier than a student's page):
+
+| Set | Mistakes caught on their line | Right pages called wrong |
+|---|---|---|
+| short 1 (106 pages) | 44 of 51 | 1 of 55 |
+| short 2 (78 pages), after the first fixes | 32 of 34 | 1 of 44 |
+
+Both right pages called wrong had $f^2(x)$ in them, read as another function. Now read: $f^2(x)$ and $f^3(x)$, $\frac{d}{dx}(…)$, the derivative of a number, $υ(t)=x'(t)=…$ with α(t) under it, a tangent written $y-2=2(x-1)$, and a relation for an unknown function with the formula found for it.
 
 **49, fifth part (built).** Linked rates of change, as in the ladder: $x^2(t)+y^2(t)=25$, $x'(t_0)=2$, find $y'(t_0)$. `shared/math/rates.ts` treats every quantity and its rate as an unknown, works out the derivative of each relation on the
 page itself, and finds random points that satisfy everything known so far. A line is right when it holds at all of them and «wrong» only when it holds at none. It reads x(t), plain x and x', and dx/dt. It names a forgotten $x'(t)$ and a value put
