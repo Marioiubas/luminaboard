@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RoomState } from '../shared/types';
 import { runWithAIContext } from '../server/aiContext';
-import { programsIn } from '../shared/lab/program';
+import { isGlossa, programsIn } from '../shared/lab/program';
 import { wholeSentences, writeNotes } from '../server/ai/boardWriter';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
-import { englishTerms, glossaSlips, schoolTerms, withoutEnglishTwin } from '../server/ai/schoolTerms';
+import { englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from '../server/ai/schoolTerms';
 
 test('the words of the school book for what was asked', () => {
   const both = schoolTerms('γράψε σημειώσεις για τη στοίβα και την ουρά', 'Πληροφορική');
@@ -55,4 +55,38 @@ test('a program inside notes keeps its lines', () => {
 test('a long text ends with a whole sentence', () => {
   assert.equal(wholeSentences('Πρώτη πρόταση εδώ. Δεύτερη πρόταση που δεν χωράει.', 30), 'Πρώτη πρόταση εδώ.');
   assert.equal(wholeSentences('μικρό', 30), 'μικρό');
+});
+
+const POINTERS = 'ΔΙΑΔΙΚΑΣΙΑ Εισαγωγή(ΚΕΦ, Τιμή)\nΝΕΟΣ ← ΔΗΜΙΟΥΡΓΙΑ_ΚΟΜΒΟΥ()\nΝΕΟΣ.δεδομένα ← Τιμή\nΝΕΟΣ.δείκτης ← ΚΕΦ\nΚΕΦ ← ΝΕΟΣ\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ';
+
+test('only what ΓΛΩΣΣΑ has is shown as ΓΛΩΣΣΑ', () => {
+  assert.equal(isGlossa(POINTERS), false);
+  assert.equal(glossaSlips(POINTERS).length, 1);
+  for (const code of [
+    'ΣΥΝΑΡΤΗΣΗ Εμβαδόν(α, β): ΠΡΑΓΜΑΤΙΚΗ\nΜΕΤΑΒΛΗΤΕΣ\nΠΡΑΓΜΑΤΙΚΕΣ: α, β\nΑΡΧΗ\nΕμβαδόν ← α * β\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ',
+    'Όσο πρώτο <= τελευταίο και θέση = 0 επανάλαβε\nμέσο ← (πρώτο + τελευταίο) div 2\nΤέλος_επανάληψης',
+    'Όσο συνθήκη επανάλαβε\nεντολές\nΤέλος_επανάληψης',
+    'Αλγόριθμος Διπλάσιο\nΔιάβασε x\nΕμφάνισε 2 * x\nΤέλος Διπλάσιο',
+  ]) assert.ok(isGlossa(code), code);
+});
+
+test('a program that is still not ΓΛΩΣΣΑ leaves the notes with the words that announce it', async () => {
+  const raw = { title: 'Λίστες', reply: '', blocks: [
+    { type: 'text', content: 'Κάθε κόμβος έχει δεδομένα και δείκτη.' }, { type: 'heading', content: 'Παράδειγμα σε ΓΛΩΣΣΑ' }, { type: 'text', content: 'Εισαγωγή στην αρχή:' }, { type: 'example', content: POINTERS }, { type: 'heading', content: 'Διαγραφή' }, { type: 'bullet', content: 'Αλλάζει ένας δείκτης.' }] };
+  let asked = 0;
+  setJsonAIForTests((async () => { asked++; return { raw: structuredClone(raw), providerUsed: 'anthropic' }; }) as never);
+  try {
+    const room = { ...({} as RoomState), subject: 'Πληροφορική', pages: [{ id: 'p', elements: [] }], activePageId: 'p' } as never;
+    const out = await runWithAIContext({ language: 'el' } as never, () => writeNotes({ kind: 'write_notes', text: 'συνδεδεμένες λίστες' }, room)) as { notes: { blocks: Array<{ content: string }> } };
+    assert.equal(asked, 2);
+    assert.deepEqual(out.notes.blocks.map((b) => b.content), ['Κάθε κόμβος έχει δεδομένα και δείκτη.', 'Διαγραφή', 'Αλλάζει ένας δείκτης.']);
+  } finally { setJsonAIForTests(null); }
+});
+
+test('the middle of a table is written with div, and the accents of the lesson are right', () => {
+  const same = '\\text{μέσο} \\leftarrow (\\text{πρώτο} + \\text{τελευταίο})\\ \\text{div}\\ 2';
+  assert.equal(withDiv('\\text{μέσο} \\leftarrow \\left\\lfloor \\frac{\\text{πρώτο} + \\text{τελευταίο}}{2} \\right\\rfloor'), same);
+  assert.equal(withDiv('\\text{μέσο} \\leftarrow \\frac{\\text{πρώτο} + \\text{τελευταίο}}{2}'), same);
+  assert.equal(withDiv('\\frac{α + β}{2}'), '\\frac{α + β}{2}');
+  assert.equal(wellAccented('Το υποπρογραμμα και οι ώθησεις, όχι τα υποπρογράμματα'), 'Το υποπρόγραμμα και οι ωθήσεις, όχι τα υποπρογράμματα');
 });
