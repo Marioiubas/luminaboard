@@ -62,7 +62,8 @@ export interface PlainForm { layout: LayoutName; title?: string; columns: string
 
 // ---------------------------------------------------------------- reading the plain form
 
-const clean = (s: unknown, max = CELL) => (typeof s === 'string' || typeof s === 'number' ? String(s).replace(/\s+/g, ' ').trim().slice(0, max) : '');
+/** One space between words; a wide one (U+2002) is there on purpose: «i = 1 j = 2» as a program prints it. */
+const clean = (s: unknown, max = CELL) => (typeof s === 'string' || typeof s === 'number' ? String(s).replace(/[^\S\u2002]+/g, ' ').trim().slice(0, max) : '');
 
 /** "a | b | c" as cells. A bar inside $…$ (an absolute value) does not divide. */
 export function splitRow(row: string): string[] {
@@ -493,7 +494,7 @@ const width = (text: string, size: number) => {
 
 /** Words into lines no wider than `most`; a formula is never cut. */
 function wrap(text: string, size: number, most: number, lines = 5): string[] {
-  const pieces = text.match(/\$[^$]*\$[.,;:·)]*|[^\s$]+/g) ?? [];
+  const pieces = text.match(/\$[^$]*\$[.,;:·)]*|(?:[^\s$]|\u2002)+/g) ?? [];
   const out: string[] = [];
   for (const piece of pieces) {
     const last = out[out.length - 1];

@@ -167,6 +167,14 @@ run(async () => {
   check('an example asked for underneath stands under the syntax', all && tidy(all) && all[1].y > all[0].y + 100, told(all || await items()));
   await shot('7-under');
   await clean();
+  await say('γράψε Άσκηση: να γραφεί αλγόριθμος που διαβάζει δέκα αριθμούς και εμφανίζει τον μεγαλύτερο από αυτούς και τη θέση του');
+  await once((list) => list.length === 1);
+  await say('γράψε τον αλγόριθμο της σειριακής αναζήτησης');
+  all = await once((list) => list.length === 2);
+  const [words, code] = all ? [box(all[0]), box(all[1])] : [];
+  check('a program under an exercise keeps clear of its last line', all && tidy(all) && (code.y >= words.y + words.h + 18 || code.x >= words.x + words.w || code.x + code.w <= words.x), told(all || await items()));
+  await shot('7-exercise');
+  await clean();
   await say('βάλε μαύρο φόντο');
   await say('γράψε τη δομή επιλογής');
   await once((list) => programs(list).length === 1);

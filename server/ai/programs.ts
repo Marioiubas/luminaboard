@@ -264,9 +264,20 @@ function codeAsSaid(raw: string): VoiceAction | null {
   return { kind: 'write_on_board', text: tidyProgram(m, 'python'), code: 'python' };
 }
 
+/** «Γράψε Άσκηση: να γραφεί αλγόριθμος που …»: the words of an exercise, for the class to solve. */
+function exerciseAsSaid(raw: string): VoiceAction | null {
+  const line = raw.trim().replace(/\s+/g, ' '), m = /^(?:γραψε|βαλε|σημειωσε) (?:(?:μου|μασ) )?((?:την )?ασκηση( \d+)?[ :.,]*)?(?=να (?:γραφει|γραψετε|αναπτυχθει|αναπτυξετε|υλοποιηθει|υλοποιησετε|δοθει|σχεδιαστει|σχεδιασετε|κατασκευαστει|κατασκευασετε|διατυπωθει|διατυπωσετε|μετατραπει|μετατρεψετε|συμπληρωθει|συμπληρωσετε) (?:\S+ ){2})/.exec(foldGreek(line));
+  if (!m) return null;
+  const words = line.slice(m[0].length);
+  return { kind: 'write_on_board', text: m[1] ? `Άσκηση${m[2] ?? ''}: ${words}` : words[0].toLocaleUpperCase('el') + words.slice(1) };
+}
+
+/** «Μια συνάρτηση που …», «μια διαδικασία για …»: a program that has it and uses it. */
+const PART = new RegExp(`^${DO}(?:μια |τη |την |ενα |το )?(?:απλη |απλο |μικρη )?(?:συναρτηση|διαδικασια|υποπρογραμμα) (?:(?:σε|στη) \\S+ )?(?:που|η οποια|το οποιο|για να|για τον|για το|για τη|για την|ωστε) `);
+
 /** What informatics needs at once. Null: it is something else, or needs the planner. */
 export function programRule(raw: string, room: RoomState, pointed: Pointed = {}): VoiceAction | null {
-  const typed = codeAsSaid(raw);
+  const typed = codeAsSaid(raw) ?? exerciseAsSaid(raw);
   if (typed) return typed;
   const t = said(raw);
   if (!/[α-ω]/.test(t) && !/ (?:div|mod) /.test(t)) return null;
@@ -301,8 +312,9 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
     const syntax = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e): e is TextElement => e.kind === 'text' && e.code === 'glossa' && !isProgram(e.text)).pop();
     const bare = syntax && /^(?:ενα )?(?:απλο |μικρο )?παραδειγμα(?: απο κατω| διπλα| κατω)?$/.test(what), topic = exampleOf(bare ? `παραδειγμα με ${commandOf(syntax.text)}` : what), example = topic ? readyProgram(topic, form ?? 'algorithm') : null;
     if (example) return { kind: 'write_on_board', text: example.text, code: example.code, ...(bare ? { near: syntax.id, side: /κατω$/.test(what) ? 'under' as const : 'beside' as const } : {}) };
-    if (/ (?:με|για) (?:τη |την |το )?(?:χρηση |εντολη |δομη )?(?:τησ )?(?:μεχρισ|επιλεξε|διαδικασι|συναρτησ|στοιβα|ουρα|πινακ|εμφωλευμεν)| (?:διαδικασιασ|συναρτησησ)$/.test(what)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form ?? 'algorithm' };
+    if (/ (?:με|για) (?:τη |την |το )?(?:χρηση |εντολη |δομη )?(?:τησ )?(?:μεχρισ|επιλεξε|διαδικασι|συναρτησ|στοιβα|ουρα|πινακ|εμφωλευμεν)| (?:διαδικασιασ|συναρτησησ)$/.test(what)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form ?? (/διαδικασι|συναρτησ/.test(what) ? 'program' : 'algorithm') };
   }
+  if (informatics && !pointed.lab && PART.test(t)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form === 'python' ? form : 'program' };
   const shape = commandForm(what, form ?? 'algorithm', informatics);
   if (shape) return { kind: 'write_on_board', ...shape };
   const asked = ASKED.exec(t);
