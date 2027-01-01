@@ -161,7 +161,20 @@ const NUMBERS = [5, 8, 3, 12, 7, 10, 4, 9, 6, 2, 15, 11, 14, 1, 13];
 const WORDS = ['Άννα', 'Νίκος', 'Ελένη', 'Γιώργος', 'Μαρία', 'Πέτρος'];
 const HELPER = 'βοηθητική_τιμή';
 /** What a whole array is filled with when nothing is said; in order for a binary search, which needs it so. */
-const filled = (text: string) => (/δυαδικ/iu.test(text) ? [...NUMBERS.slice(0, 5)].sort((a, b) => a - b) : NUMBERS);
+const rising = (list: number[]) => [...list].sort((a, b) => a - b);
+const filled = (text: string) => (/δυαδικ|συγχ[ωώ]ν/iu.test(text) ? rising(NUMBERS.slice(0, 5)) : NUMBERS);
+/** What it reads one by one: in order where the algorithm needs it so, and for a search one that is there. */
+const readIn = (text: string) => (/συγχ[ωώ]ν/iu.test(text) ? rising(NUMBERS) : /δυαδικ/iu.test(text) ? [...filled(text), filled(text)[2], ...NUMBERS.slice(5)] : NUMBERS);
+const QUOTED = `(?:'([^']*)'|"([^"]*)")`;
+/** Names of a free algorithm that hold words: compared with a word, given one, or called «όνομα». And the words they are compared with. */
+function wordy(text: string): { names: Set<string>; ends: string[] } {
+  const names = new Set<string>(), ends: string[] = [], declared = /^\s*(?:ΑΚΕΡΑΙΕΣ|ΠΡΑΓΜΑΤΙΚΕΣ|ΛΟΓΙΚΕΣ)/imu.test(text);
+  const found = (name: string, a?: string, b?: string, compared = true) => { names.add(foldWord(name)); const w = a ?? b; if (compared && w && !ends.includes(w)) ends.push(w); };
+  for (const m of text.matchAll(new RegExp(`(${NAME})\\s*(?:\\[[^\\]]*\\])?\\s*(=|<>|≠|←|<-)\\s*${QUOTED}`, 'gu'))) found(m[1], m[3], m[4], !/←|<-/.test(m[2]));
+  for (const m of text.matchAll(new RegExp(`${QUOTED}\\s*(?:=|<>|≠)\\s*(${NAME})`, 'gu'))) found(m[3], m[1], m[2]);
+  if (!declared) for (const m of text.matchAll(new RegExp(NAME, 'gu'))) { const w = foldWord(m[0]); if (/^(?:ΟΝΟΜΑ|ΟΝΟΜΑΤΑ|ΕΠΩΝΥΜΟ|ΛΕΞΗ|ΠΟΛΗ|ΧΩΡΑ|ΤΙΤΛΟΣ)(?:_|$)/.test(w)) names.add(w); }
+  return { names, ends };
+}
 
 /** What a program is given: single values and whole arrays, by their names as written. */
 export interface Given { numbers?: string[]; list?: string[] }
@@ -186,13 +199,14 @@ function plainForm(text: string, given: Given): { source: string; lineOf: number
       names.forEach((name, k) => {
         const dims = arrays.get(foldWord(name));
         if (dims === 2) for (let r = 1; r <= 3; r++) for (let c = 1; c <= 3; c++) put(`${name}[${r}, ${c}] <- ${NUMBERS[(r - 1) * 3 + c - 1]}`, i + 1);
-        else if (dims) for (let r = 1; r <= size; r++) put(`${name}[${r}] <- ${list?.[r - 1] ?? own[r - 1]}`, i + 1);
+        // Of two arrays to be merged, the second has values of its own.
+        else if (dims) { const these = k && /συγχ[ωώ]ν/iu.test(text) ? rising(NUMBERS.slice(5, 10)) : null; for (let r = 1; r <= size; r++) put(`${name}[${r}] <- ${these?.[r - 1] ?? list?.[r - 1] ?? own[r - 1]}`, i + 1); }
         // How many there are, or what is looked for: one that is there.
         else put(`${name} <- ${arrays.size && /^[NnΝνMmΜμ]$|πλ[ήη]θος/u.test(name) ? ([...arrays.values()].includes(2) ? 3 : size) : said.shift() ?? (arrays.size ? list?.[Math.min(2, size - 1)] ?? own[2] : NUMBERS[k])}`, i + 1);
         data.push(name);
       });
     } else if (names) {
-      const all = names.flatMap((name) => { const d = arrays.get(foldWord(name)); return d === 1 ? Array.from({ length: size }, (_, r) => `${name}[${r + 1}]`) : d ? [] : [name]; });
+      const all = names.flatMap((name) => { const d = arrays.get(foldWord(name)); return d === 1 ? Array.from({ length: /συγχ[ωώ]ν/iu.test(text) ? size * 2 : size }, (_, r) => `${name}[${r + 1}]`) : d ? [] : [name]; });
       put(all.length ? `Εμφάνισε ${all.join(', ')}` : '', i + 1);
     } else put(line, i + 1);
   });
@@ -205,20 +219,22 @@ export interface ProgramRun { result: GlossaResult; /** What it read, in order. 
 export function runProgram(text: string, given: Given = {}): ProgramRun | null {
   const made = plainForm(text, given), typed = [...(given.numbers ?? []), ...(given.list ?? [])];
   let words = new Set<string>();
+  const { names: spoken, ends } = wordy(text), pool = given.list?.length ? NUMBERS : readIn(text);
   try { words = new Set([...(parseGlossa(made.source).find((u) => u.kind === 'program')?.vars ?? [])].filter(([, d]) => d.type === 'ΧΑΡΑΚΤΗΡΑΣ').map(([n]) => n)); } catch (err) {
     const result = runGlossa(made.source);
     return result.error ? { result, input: [], ...made } : null;
   }
+  for (const name of spoken) words.add(name);
   const lines = made.source.split('\n');
   let best: ProgramRun | null = null;
   // A loop that waits for a last value (0, a negative number) gets one after a few others.
-  for (const last of [null, '0', '-1', 'ΤΕΛΟΣ']) {
+  for (const last of [null, ...ends, '0', '-1', 'ΤΕΛΟΣ']) {
     const input = [...typed];
     let result = runGlossa(made.source, input);
     for (let n = 0; result.needsInput && n < 60; n++) {
       const waits = lines[(result.events[result.events.length - 1]?.line ?? 1) - 1] ?? '', name = foldWord(/^\s*\S+\s+([\p{L}\p{N}_]+)/u.exec(waits)?.[1] ?? '');
       const extra = input.length - typed.length;
-      input.push(last !== null && extra >= Math.max(0, 4 - typed.length) ? last : words.has(name) ? WORDS[extra % WORDS.length] : String(NUMBERS[extra % NUMBERS.length]));
+      input.push(last !== null && extra >= Math.max(0, 4 - typed.length) ? last : words.has(name) ? WORDS[extra % WORDS.length] : String(pool[extra % pool.length]));
       result = runGlossa(made.source, input);
     }
     const run = { result, input: input.slice(0, result.taken), ...made };

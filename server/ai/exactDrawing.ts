@@ -247,7 +247,7 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
   const again = exactDrawing(said);
   if (again) return again;
   if (previous.type === 'conic' || previous.type === 'lens' || previous.type === 'tree') return changedMore(previous, said);
-  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure' || previous.type === 'model' || previous.type === 'stats' || previous.type === 'nodes') return null;
+  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure' || previous.type === 'model' || previous.type === 'stats' || previous.type === 'nodes' || previous.type === 'programchart') return null;
   const t = clean(said);
   const only = (rest: string, ...known: RegExp[]) => !leaves(rest, CHANGE, ...known).length;
   const has = (re: RegExp) => { re.lastIndex = 0; const ok = re.test(t); re.lastIndex = 0; return ok; };

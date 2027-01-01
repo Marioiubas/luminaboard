@@ -4,6 +4,7 @@ import { conicParams, conicTitle, describeConic, layoutConic, sanitizeConic, set
 import { describeField, fieldParams, fieldTitle, layoutField, sanitizeField, type FieldSpec } from './fieldLines';
 import { describeStats, layoutStats, sanitizeStats, setStatsParam, statsParams, statsTitle, type StatsSpec } from './stats';
 import { describeNodes, layoutNodes, nodesTitle, sanitizeNodes, type NodesSpec } from './nodes';
+import { describeProgramChart, layoutProgramChart, programChartTitle, sanitizeProgramChart, type ProgramChartSpec } from './programChart';
 import { describeModel, layoutModel, modelParams, modelTitle, sanitizeModel, setModelParam, type ModelSpec } from './models';
 import { describeFigure, figureParams, figureTitle, layoutFigure, sanitizeFigure, setFigureParam, type FigureSpec } from './figures';
 import { describeRefraction, layoutRefraction, refractionParams, refractionTitle, sanitizeRefraction, type RefractionSpec } from './refraction';
@@ -61,8 +62,8 @@ export interface MoleculeSpec {
   full?: boolean;
 }
 
-export type ExactSpec = AtomSpec | VectorsSpec | UnitCircleSpec | MoleculeSpec | ConicSpec | LensSpec | ChanceTreeSpec | TriangleSpec | MirrorSpec | CircularSpec | PulleySpec | RefractionSpec | FieldSpec | FigureSpec | ModelSpec | StatsSpec | NodesSpec;
-export const EXACT_TYPES = ['atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model', 'stats', 'nodes'] as const satisfies ReadonlyArray<ExactSpec['type']>;
+export type ExactSpec = AtomSpec | VectorsSpec | UnitCircleSpec | MoleculeSpec | ConicSpec | LensSpec | ChanceTreeSpec | TriangleSpec | MirrorSpec | CircularSpec | PulleySpec | RefractionSpec | FieldSpec | FigureSpec | ModelSpec | StatsSpec | NodesSpec | ProgramChartSpec;
+export const EXACT_TYPES = ['atom', 'vectors', 'unitcircle', 'molecule', 'conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model', 'stats', 'nodes', 'programchart'] as const satisfies ReadonlyArray<ExactSpec['type']>;
 export const isExact = (s: { type: string }): s is ExactSpec => (EXACT_TYPES as readonly string[]).includes(s.type);
 
 type Obj = Record<string, unknown>;
@@ -220,6 +221,7 @@ export function sanitizeExact(o: Obj, title?: string): ExactSpec | null {
     case 'model': return sanitizeModel(o, title);
     case 'stats': return sanitizeStats(o, title);
     case 'nodes': return sanitizeNodes(o, title);
+    case 'programchart': return sanitizeProgramChart(o, title);
     case 'molecule': {
       const full = o.full === true ? { full: true } : {};
       if (typeof o.small === 'string' && Object.hasOwn(SMALL_MOLECULES, o.small)) return { type: 'molecule', ...named, small: o.small };
@@ -266,6 +268,7 @@ export function exactTitle(spec: ExactSpec, lang: Lang): string {
     case 'model': return modelTitle(spec, lang);
     case 'stats': return statsTitle(spec, lang);
     case 'nodes': return nodesTitle(spec, lang);
+    case 'programchart': return programChartTitle(spec, lang);
     case 'molecule':
       return spec.small ? s(SMALL_MOLECULES[spec.small].el, SMALL_MOLECULES[spec.small].en) : moleculeName(spec.chain!, lang);
   }
@@ -294,7 +297,7 @@ export function exactParams(spec: ExactSpec): DiagramParam[] {
   if (spec.type === 'figure') return figureParams(spec);
   if (spec.type === 'model') return modelParams(spec);
   if (spec.type === 'stats') return statsParams(spec);
-  if (spec.type === 'nodes') return [];
+  if (spec.type === 'nodes' || spec.type === 'programchart') return [];
   if (spec.type !== 'vectors') return [];
   const unit = UNIT[spec.of] || undefined;
   const top = (n: number) => (n <= 10 ? 10 : n <= 20 ? 20 : n <= 50 ? 50 : n <= 100 ? 100 : 1000);
@@ -313,7 +316,7 @@ export function setExactParam(spec: ExactSpec, name: string, value: number): Exa
   if (spec.type === 'figure') return setFigureParam(spec, name, value);
   if (spec.type === 'model') return setModelParam(spec, name, value);
   if (spec.type === 'stats') return setStatsParam(spec, name, value);
-  if (spec.type === 'nodes') return null;
+  if (spec.type === 'nodes' || spec.type === 'programchart') return null;
   if ((spec.type === 'mirror' || spec.type === 'circular' || spec.type === 'pulley' || spec.type === 'refraction' || spec.type === 'field') && exactParams(spec).some((p) => p.name === name)) return { ...spec, [name]: value };
   if (spec.type === 'vectors' && (name === 'a' || name === 'angle' || (name === 'b' && spec.mode === 'sum'))) return { ...spec, [name]: value };
   return null;
@@ -340,6 +343,7 @@ export function describeExact(spec: ExactSpec): string {
   if (spec.type === 'model') return describeModel(spec);
   if (spec.type === 'stats') return describeStats(spec);
   if (spec.type === 'nodes') return describeNodes(spec);
+  if (spec.type === 'programchart') return describeProgramChart(spec);
   return spec.small ?? chainFormula(spec.chain!).replace(/[_{}]/g, '');
 }
 
@@ -365,6 +369,7 @@ export function layoutExact(spec: ExactSpec, lang: Lang): DiagramPrim[] {
     case 'model': return layoutModel(spec, lang);
     case 'stats': return layoutStats(spec, lang);
     case 'nodes': return layoutNodes(spec, lang);
+    case 'programchart': return layoutProgramChart(spec, lang);
     case 'molecule': return spec.small ? layoutSmall(spec.small) : layoutChain(spec.chain!, spec.full ?? spec.chain!.n === 1);
   }
 }

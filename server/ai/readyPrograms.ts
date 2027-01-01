@@ -113,6 +113,14 @@ const BINARY: Ready = {
   body: 'πρώτο ← 1\nτελευταίο ← Ν\nβρέθηκε ← ψευδής\nθέση ← 0\nΌσο πρώτο <= τελευταίο και βρέθηκε = ψευδής επανάλαβε\nμέσο ← (πρώτο + τελευταίο) div 2\nΑν Α[μέσο] = key τότε\nβρέθηκε ← αληθής\nθέση ← μέσο\nΑλλιώς_αν Α[μέσο] < key τότε\nπρώτο ← μέσο + 1\nΑλλιώς\nτελευταίο ← μέσο - 1\nΤέλος_αν\nΤέλος_επανάληψης\nΕμφάνισε βρέθηκε, θέση',
   python: 'a = [3, 5, 7, 8, 12]\nkey = int(input())\nfirst = 0\nlast = len(a) - 1\nfound = False\nwhile first <= last and not found:\n    middle = (first + last) // 2\n    if a[middle] == key:\n        found = True\n    elif a[middle] < key:\n        first = middle + 1\n    else:\n        last = middle - 1\nprint(found)',
 };
+const MERGE: Ready = (() => {
+  const core = 'i ← 1\nj ← 1\nk ← 1\nΌσο i <= Ν και j <= Μ επανάλαβε\nΑν Α[i] < Β[j] τότε\nΓ[k] ← Α[i]\ni ← i + 1\nΑλλιώς\nΓ[k] ← Β[j]\nj ← j + 1\nΤέλος_αν\nk ← k + 1\nΤέλος_επανάληψης\nΌσο i <= Ν επανάλαβε\nΓ[k] ← Α[i]\ni ← i + 1\nk ← k + 1\nΤέλος_επανάληψης\nΌσο j <= Μ επανάλαβε\nΓ[k] ← Β[j]\nj ← j + 1\nk ← k + 1\nΤέλος_επανάληψης';
+  return {
+    name: 'Συγχώνευση', vars: {}, arrays: { given: 'Α, Β, Μ', gives: 'Γ' }, body: core,
+    program: `ΠΡΟΓΡΑΜΜΑ Συγχώνευση\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Α[5], Β[5], Γ[10], i, j, k\nΑΡΧΗ\nΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 5\nΔΙΑΒΑΣΕ Α[i], Β[i]\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\n${core.replace(/<= [ΝΜ]/g, '<= 5').split('\n').map(loud).join('\n')}\nΓΙΑ k ΑΠΟ 1 ΜΕΧΡΙ 10\nΓΡΑΨΕ Γ[k]\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ`,
+    python: 'a = [3, 5, 8]\nb = [1, 4, 9, 12]\nc = []\ni = 0\nj = 0\nwhile i < len(a) and j < len(b):\n    if a[i] < b[j]:\n        c.append(a[i])\n        i = i + 1\n    else:\n        c.append(b[j])\n        j = j + 1\nprint(c + a[i:] + b[j:])',
+  };
+})();
 const SWAP: Ready = {
   name: 'Αντιμετάθεση', vars: { ΑΚΕΡΑΙΕΣ: 'α, β, temp' },
   body: 'Διάβασε α, β\ntemp ← α\nα ← β\nβ ← temp\nΕμφάνισε α, β',
@@ -174,6 +182,7 @@ const COUNT_TO = (from: number, to: number): Ready => ({
 
 /** What is asked for, after «γράψε τον αλγόριθμο …», folded and with its numbers as digits. */
 const READY: Array<[RegExp, (m: RegExpExecArray) => Ready | null]> = [
+  [new RegExp(`^${THE}(?:συγχωνευσησ?|συγχωνευει|merge)(?: (?:των |σε εναν )?(?:2 )?(?:ταξινομημεν(?:ων|ουσ) )?πινακ(?:ων|εσ)(?: (?:α|a) και (?:β|b))?)?(?: σε εναν(?: τριτο)?(?: ταξινομημενο)?)?$`), () => MERGE],
   [new RegExp(`^${THE}(?:ταξινομησησ? )?(?:τησ |με )?(?:τη )?(?:ευθειασ ανταλλαγησ|φυσαλιδασ?|bubble sort)( (?:σε |με |κατα )?φθινουσα(?: σειρα)?)?$`), (m) => BUBBLE(!m[1])],
   [new RegExp(`^${THE}(?:ταξινομησησ?|sorting)(?: (?:ενοσ |του )?πινακα)?( (?:σε |με |κατα )?(?:φθινουσα|αυξουσα)(?: σειρα)?)?$`), (m) => BUBBLE(!/φθιν/.test(m[1] ?? ''))],
   [new RegExp(`^${THE}(?:ταξινομησησ? )?(?:τησ |με )?(?:ευθειασ? )?(?:επιλογησ?|selection sort)$`), () => SELECTION],
@@ -234,7 +243,7 @@ export function readyProgram(topic: string, form: ProgramForm): { text: string; 
 }
 export const everyReady = (): Ready[] => [
   sum(1, 100), sum(2, 'Ν', 2), average(10), average(null), most(true, 10), most(false, null), ofTwo(true), ofTwo(false), ofThree(true), ofThree(false), ofArray(true), ofArray(false), overArray(true), overArray(false),
-  BUBBLE(true), BUBBLE(false), SELECTION, SERIAL, BINARY, SWAP, EVEN, SIGN, FACTORIAL, EUCLID, PRIME, TIMES(7), TIMES(null), COUNT_TO(1, 10), COUNT_TO(10, 1), PUSH, POP, ENQUEUE, DEQUEUE,
+  BUBBLE(true), BUBBLE(false), SELECTION, SERIAL, BINARY, SWAP, EVEN, SIGN, FACTORIAL, EUCLID, PRIME, TIMES(7), TIMES(null), COUNT_TO(1, 10), COUNT_TO(10, 1), PUSH, POP, ENQUEUE, DEQUEUE, MERGE,
 ];
 
 /* ---------- The form of each command ---------- */

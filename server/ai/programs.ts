@@ -4,9 +4,11 @@ import { currentAIContext } from '../aiContext';
 import { PROGRAM_PROMPT } from '../prompts/liveLesson';
 import { slideWords } from './boardWriter';
 import { fields, list, text } from './jsonSchema';
+import { layoutSpec } from './diagramEngine';
 import { organiseStep } from './organiseStep';
 import { runConfiguredJsonAI } from './providerRunner';
 import { commandForm, everyReady, readInArray, readyProgram, validCheck, written, type ProgramForm } from './readyPrograms';
+import { exactTitle } from '../../shared/diagram/exact';
 import { foldedWithDigits } from './spokenNumbers';
 import { foldGreek } from './voiceRulesEl';
 import { commandInWords, commandOf, exampleOf, valueOfWords } from './programWords';
@@ -94,6 +96,15 @@ const TURNS = /^(?:βρεσ |πεσ (?:μου |μασ )?)?(?:ποσεσ φορε
 const MISTAKE = new RegExp(`^(?:βρεσ|δειξε|εντοπισε|ελεγξε)(?: (?:το|τα|μου|μασ|αν υπαρχει))* (?:λαθοσ|λαθη|σφαλμα|σφαλματα)(?: (?:στον|στο|στου) (?:${NOUN}))?$|^(?:ειναι σωστ(?:οσ|ο)|εχει (?:καποιο )?λαθοσ) (?:ο|το) (?:αλγοριθμοσ|προγραμμα|κωδικασ)$`);
 const LOOP = new RegExp(`^(?:${DO}|μετατρεψ(?:ε|εισ)(?: (?:μου|μασ))? |αλλαξ(?:ε|εισ) |μετετρεψε )(?:(?:τον |το |την )?(?:ιδιο )?(?:${NOUN} )?)?(?:(?:τη |την |το )?(?:εντολη |δομη )?(?:για|οσο) )?(?:με|σε|χρησιμοποιωντασ) (?:τη |την )?(?:χρηση (?:τησ )?)?(?:εντολη |δομη )?(?:τησ )?(οσο|μεχρισ[ _]?οτου|αρχη[ _]επαναληψησ)(?: (?:αντι|στη θεση)(?: (?:για |τησ |του )*(?:για|οσο))?)?$`);
 
+const FLOW = new RegExp(`^(?:σχεδιασ(?:ε|εισ)|ζωγραφισε|μετατρεψ(?:ε|εισ)|${DO.slice(0, -1)})(?: (?:μου|μασ|το|τον))* (?:(?:το|ενα|σε|ωσ) )?(?:αντιστοιχο )?(?:διαγραμμα(?:τοσ)? ροησ|λογικο διαγραμμα)(?: (.+))?$`);
+/** The flowchart of a program, from its own commands. Null: it is not one the app can draw, or too long for the board. */
+export function flowOf(code: string, lang: 'el' | 'en'): Pick<VoiceAction, 'label' | 'diagram'> | null {
+  const made = layoutSpec({ type: 'programchart', code }, lang);
+  if (!made || made.spec.type !== 'programchart') return null;
+  const title = exactTitle(made.spec, lang), named = layoutSpec({ ...made.spec, title }, lang);
+  return named && { label: title, diagram: named };
+}
+
 /** A question or a request about the program on the slide. Undefined: it is not one. */
 function aboutProgram(t: string, room: RoomState, pointed: Pointed, raw: string): VoiceAction | undefined {
   const named = /αλγοριθμ|προγραμμα|κωδικ|μεταβλητων/.test(t), here = programOnSlide(room, pointed);
@@ -113,6 +124,15 @@ function aboutProgram(t: string, room: RoomState, pointed: Pointed, raw: string)
       const text = [...places].reverse().reduce((s, i) => s.slice(0, i) + now + s.slice(i + was.length), here.text);
       return { kind: 'write_on_board', text, code: here.code ?? 'glossa', elementId: here.id };
     }
+  }
+  const flow = FLOW.exec(t), of = flow?.[1]?.trim();
+  if (flow) {
+    const lang = room.language === 'en' ? 'en' : 'el', its = !of || new RegExp(`^(?:του|για τον|για το|τον|το|αυτου|αυτου του)(?: (?:${NOUN}|αλγοριθμου|προγραμματοσ))?$|^(?:διπλα|δεξια|στα δεξια|απο διπλα)$`).test(of);
+    if (its && !here && !(room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).length) return NO_PROGRAM;
+    // Of one of the classic algorithms, by its name; or of the program that is here.
+    const code = its ? (here?.code === 'python' ? undefined : here?.text) : readyProgram(topicOf(of.replace(/^(?:(?:για|του|τησ|των|ενοσ|μιασ|που) )?(?:(?:τον|την|το|του|εναν?) )?(?:(?:αλγοριθμο|προγραμμα|αλγοριθμου|προγραμματοσ) )?/, '')), 'algorithm')?.text;
+    const drawn = code ? flowOf(code, lang) : null;
+    return drawn ? { kind: 'draw_diagram', text: raw.trim().slice(0, 300), ...drawn, ...(its && here ? { near: here.id, side: 'beside' as const } : {}) } : undefined;
   }
   const kind = TABLE.test(t) ? 'table' : RUN.test(t) ? 'run' : OUTPUT.test(t) ? 'output' : TURNS.test(t) ? 'turns' : MISTAKE.test(t) ? 'mistake' : null;
   if (!kind) return undefined;
@@ -380,7 +400,7 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
   const asked = ASKED.exec(t);
   if (!asked) {
     // «Γράψε την ταξινόμηση φυσαλίδας»: by its name, in a lesson of informatics or with the language said.
-    const ready = (informatics || form) && /φυσαλιδ|bubble|αναζητησ|επιλογησ|ευκλειδ|αντιμεταθεσ|ανταλλαγησ|ωθησ|(?:εισαγωγη|εξαγωγη).* ουρα/.test(what) ? readyProgram(what, form ?? 'algorithm') : null;
+    const ready = (informatics || form) && /φυσαλιδ|bubble|αναζητησ|επιλογησ|ευκλειδ|αντιμεταθεσ|ανταλλαγησ|συγχωνευσ|ωθησ|(?:εισαγωγη|εξαγωγη).* ουρα/.test(what) ? readyProgram(what, form ?? 'algorithm') : null;
     return ready ? { kind: 'write_on_board', text: ready.text, code: ready.code } : null;
   }
   const rest = t.slice(asked[0].length).trim(), noun = asked[1], theForm: ProgramForm = form ?? (noun === 'προγραμμα' ? 'program' : 'algorithm');
@@ -413,7 +433,8 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   const asked = (step.text ?? '').trim().slice(0, 700);
   if (!asked) return { kind: 'none', reply: 'What should the program do?' };
   const el = (currentAIContext()?.language ?? room.language) !== 'en';
-  const page = room.pages.find((p) => p.id === room.currentPageId), old = page?.elements.find((e): e is TextElement => e.id === step.elementId && e.kind === 'text');
+  // Only a program is changed into another. Words on the slide, such as the exercise it solves, stay as they are.
+  const page = room.pages.find((p) => p.id === room.currentPageId), old = page?.elements.find((e): e is TextElement => e.id === step.elementId && e.kind === 'text' && (Boolean(e.code) || isProgram(e.text)));
   const there = old ?? programOnSlide(room);
   const form: ProgramForm = step.program ?? (/python/i.test(asked) ? 'python' : old?.code === 'python' ? 'python' : 'algorithm');
   const lang: ProgramLang = form === 'python' ? 'python' : 'glossa';
