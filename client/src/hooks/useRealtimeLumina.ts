@@ -21,6 +21,8 @@ interface Options {
   onRealtime: (fn: (m: RealtimeServerMessage) => void) => () => void;
   onToolCall: (m: Extract<RealtimeServerMessage, { type: 'rt:tool_call' }>, heard: string) => void;
   onToolCancel?: (callIds: string[]) => void;
+  /** A command takes a while to prepare; `over`: nothing came of it. */
+  onWorking?: (callId: string, command: string, over: boolean) => void;
   /** The teacher's words have begun to arrive. */
   onHearing?: () => void;
   /** A finished stretch of what the teacher said (Gemini's transcript), for the lesson notes. */
@@ -66,7 +68,7 @@ function fromBase64(b64: string): Uint8Array {
   return out;
 }
 
-export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onHearing, onHeard, socketBuffered, connected, paused = false, byName = false }: Options) {
+export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, onWorking, onHearing, onHeard, socketBuffered, connected, paused = false, byName = false }: Options) {
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const byNameRef = useRef(byName);
@@ -90,6 +92,8 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
   onToolCallRef.current = onToolCall;
   const onToolCancelRef = useRef(onToolCancel);
   onToolCancelRef.current = onToolCancel;
+  const onWorkingRef = useRef(onWorking);
+  onWorkingRef.current = onWorking;
   const onHearingRef = useRef(onHearing);
   onHearingRef.current = onHearing;
   const onHeardRef = useRef(onHeard);
@@ -195,6 +199,9 @@ export function useRealtimeLumina({ send, onRealtime, onToolCall, onToolCancel, 
             break;
           case 'rt:tool_call':
             onToolCallRef.current(m, heardRef.current.trim());
+            break;
+          case 'rt:working':
+            onWorkingRef.current?.(m.callId, m.command, Boolean(m.over));
             break;
           case 'rt:tool_cancel':
             onToolCancelRef.current?.(m.callIds);

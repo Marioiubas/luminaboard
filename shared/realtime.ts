@@ -38,6 +38,8 @@ export type RealtimeServerMessage =
   | { type: 'rt:interrupted' }
   | { type: 'rt:turn_done' }
   | { type: 'rt:tool_call'; callId: string; name: string; steps: VoiceAction[] }
+  /** This takes a while to prepare: the page shows that it is being done. `over`: nothing will come of it. */
+  | { type: 'rt:working'; callId: string; command: string; over?: boolean }
   | { type: 'rt:tool_cancel'; callIds: string[] };
 
 /** Microphone audio sent to the server. */

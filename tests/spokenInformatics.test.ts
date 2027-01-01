@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { isInformatics, repairInformatics } from '../shared/informatics';
 import { speechVocabulary } from '../shared/speechHints';
 import type { DiagramElement, RoomState, VoiceAction } from '../shared/types';
+import { coversHeard, DoneSaid, sameCommand } from '../server/ai/doneSaid';
 import { askedIn, exactlySaid, inTheLanguageTaught } from '../server/ai/spokenWords';
 import { heardAction } from '../server/ai/voiceCommandEngine';
 import { stressRoom } from './benchmarks/stressIntents';
@@ -72,4 +73,54 @@ test('Python only when it was said', () => {
   assert.equal(inTheLanguageTaught(python, 'γράψε πρόγραμμα σε γλώσσα για τον μέσο όρο', room).program, 'program');
   assert.equal(inTheLanguageTaught(python, 'γράψε σε Python τον μέσο όρο', room).program, 'python');
   assert.equal(inTheLanguageTaught(python, 'γράψε το σε πάιθον', room).program, 'python');
+});
+
+test('the same command is known again, another one is not taken for it', () => {
+  for (const [a, b] of [['κάνε το διάγραμμα ροής', 'το διάγραμμα ροής'], ['Κύκλωσε το 12.', 'κύκλωσε το 12'], ['σχεδίασε έναν πίνακα 3 επί 4', 'σχεδίασε τον πίνακα 3 επί 4']]) assert.ok(sameCommand(a, b), `${a} / ${b}`);
+  for (const [a, b] of [['κύκλωσε το 12', 'κύκλωσε το 8'], ['κύκλωσε το 12', 'χρωμάτισε το 12'], ['βάλε το Α', 'βάλε το Β'], ['γράψε την ώθηση', 'γράψε την απώθηση'], ['γράψε τον αλγόριθμο εύρεσης μεγίστου', 'γράψε τον αλγόριθμο εύρεσης ελαχίστου']]) assert.ok(!sameCommand(a, b), `${a} / ${b}`);
+  assert.ok(coversHeard('κάνε το διάγραμμα ροής', 'Λούμινα, κάνε το διάγραμμα ροής.'));
+  assert.ok(!coversHeard('κύκλωσε το 12', 'Λούμινα, κύκλωσε το 12 και γράψε πρόγραμμα για το μέγιστο.'));
+});
+
+test('what was done is forgotten with new words, after a failure and after a while', () => {
+  let now = 0;
+  const said = new DoneSaid(() => now), one = said.begin('κύκλωσε το 12', false);
+  assert.ok(said.has('κύκλωσε το 12') && !said.whole(''));
+  said.end(one, true);
+  said.turnDone('Λούμινα, κύκλωσε το 12.');
+  assert.ok(said.whole(''));
+  now = 11_000;
+  assert.ok(!said.any);
+  said.end(said.begin('κάνε απώθηση', true), false);
+  assert.ok(!said.any);
+  said.begin('κάνε απώθηση', true);
+  now = 60_000;
+  assert.ok(said.any, 'it is still running');
+  said.newWords();
+  assert.ok(!said.any);
+});
+
+test('with the experiment of stacks open, «κάνε απώθηση» presses its button', () => {
+  const { room } = lesson(), lab = { title: 'Στοίβα και ουρά', buttons: ['Ώθηση', 'Απώθηση', 'Εισαγωγή στην ουρά', 'Εξαγωγή από την ουρά'] } as never;
+  const press = (said: string) => heardAction(said, [], room, { lab }).action;
+  assert.deepEqual([press('κάνε απώθηση')?.kind, press('κάνε απώθηση')?.option], ['run_experiment', 'Απώθηση']);
+  assert.equal(press('κάνε εξαγωγή από την ουρά')?.option, 'Εξαγωγή από την ουρά');
+  assert.equal(press('γράψε την απώθηση')?.kind, 'write_on_board');
+  assert.deepEqual(rows(heardAction('σχεδίασε μια στοίβα με 3', [], room).action), [['κορυφή →', '3']]);
+});
+
+test('an empty queue takes letters, «τον πρώτο» leaves it, and a list loses its first node, not itself', () => {
+  const { room, say } = lesson();
+  say('φτιάξε μια άδεια ουρά');
+  say('βάλε μέσα το Α');
+  say('πρόσθεσε το Β');
+  assert.deepEqual(rows(say('και το Γ')), [['Α', 'Β', 'Γ']]);
+  assert.deepEqual(rows(say('βγάλε τον πρώτο')), [['Β', 'Γ']]);
+  assert.equal(say('βγάλε τον τελευταίο')?.kind, 'answer');
+  assert.deepEqual(rows(say('άδειασε την ουρά')), [['(άδεια)']]);
+  const page = room.pages.find((p) => p.id === room.currentPageId)!;
+  page.elements.push({ id: 'list', kind: 'diagram', x: 100, y: 500, width: 600, height: 120, style: 'clean', color: '#000', spec: { type: 'nodes', kind: 'list', title: 'Λίστα', data: ['10', '20', '30'] }, createdAt: 2 } as unknown as DiagramElement);
+  const data = (a?: VoiceAction | null) => (a?.diagram?.spec as { data?: string[] })?.data;
+  assert.deepEqual(data(say('βγάλε το πρώτο')), ['20', '30']);
+  assert.deepEqual(data(say('σβήσε τον τελευταίο κόμβο')), ['20']);
 });
