@@ -3287,6 +3287,8 @@ export const el: Record<string, string> = {
   'Tap outside to keep it · Esc to cancel': 'Πατήστε έξω για αποθήκευση · Esc για ακύρωση',
   'Lumina, write the bubble sort algorithm': 'Λουμίνα, γράψε τον αλγόριθμο της φυσαλίδας',
   'With its lines set in. Also “in ΓΛΩΣΣΑ”, “in Python”, or any program in your own words': 'Με τις εσοχές του. Και «σε ΓΛΩΣΣΑ», «σε Python», ή όποιο πρόγραμμα περιγράψετε',
+  'Lumina, write a program in ΓΛΩΣΣΑ for a car park that charges 2 euros an hour': 'Λουμίνα, γράψε πρόγραμμα σε ΓΛΩΣΣΑ για ένα πάρκινγκ που χρεώνει 2 ευρώ την ώρα',
+  'Any problem in your own words, with variables named after it. Also “use clearer variable names”, “rename x to age”': 'Όποιο πρόβλημα θέλετε, με τα δικά σας λόγια και μεταβλητές με τα ονόματά του. Και «βάλε πιο καθαρά ονόματα στις μεταβλητές», «μετονόμασε το x σε ηλικία»',
   'Lumina, make its table of values': 'Λουμίνα, κάνε τον πίνακα τιμών',
   'Lumina, circle the 12': 'Λουμίνα, κύκλωσε το 12',
   'On an array, a stack, a queue or a list that is drawn. Also “colour place 4 green”, “swap the 3 and the 7”, “put 20 in place 3”': 'Σε πίνακα, στοίβα, ουρά ή λίστα που έχει σχεδιαστεί. Και «χρωμάτισε πράσινη τη θέση 4», «αντάλλαξε το 3 με το 7», «βάλε το 20 στη θέση 3»',

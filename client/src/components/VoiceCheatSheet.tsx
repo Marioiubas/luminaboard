@@ -26,6 +26,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, write on the board: …'), does: t('Writes your words on the slide') },
       { say: t('Lumina, write the formula for kinetic energy'), does: t('Typesets the formula on the slide'), tryable: true },
       { say: t('Lumina, write the bubble sort algorithm'), does: t('With its lines set in. Also “in ΓΛΩΣΣΑ”, “in Python”, or any program in your own words'), tryable: true },
+      { say: t('Lumina, write a program in ΓΛΩΣΣΑ for a car park that charges 2 euros an hour'), does: t('Any problem in your own words, with variables named after it. Also “use clearer variable names”, “rename x to age”'), tryable: true },
       { say: t('Lumina, make its table of values'), does: t('Of the program on the slide, worked out by running it. Also “what does it print?”, “with Όσο instead of Για”, “draw its flowchart”'), tryable: true },
       // Understood in Greek only.
       ...(getLang() === 'el' ? [

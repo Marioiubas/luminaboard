@@ -1,8 +1,10 @@
-import { isProgram, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
+import { isProgram, loud, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
+import { evenNames, realInWhole, renamed, rightTypes, vagueNames, variablesOf } from '../../shared/lab/programNames';
 import type { DiagramElement, RoomState, TextElement, VoiceAction } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
-import { PROGRAM_PROMPT } from '../prompts/liveLesson';
+import { NAMES_PROMPT, PROGRAM_PROMPT } from '../prompts/liveLesson';
 import { slideWords } from './boardWriter';
+import { askedInEnglish, asksClearNames, renameSaid, showsMessage, usualOrder } from './programAsked';
 import { fields, list, text } from './jsonSchema';
 import { layoutSpec } from './diagramEngine';
 import { organiseStep } from './organiseStep';
@@ -119,7 +121,7 @@ function aboutProgram(t: string, room: RoomState, pointed: Pointed, raw: string)
     return next ? { kind: 'write_on_board', text: next, code: 'glossa', near: here.id, side: 'beside' } : undefined;
   }
   // «Άλλαξε το 100 σε 50»: a number or a name of it, wherever it is.
-  const change = here && /^(?:αλλαξε|αντικαταστησε|κανε)(?: (?:στον|στο) \S+)? (?:το |τη |την |τον )?(\S+) (?:σε|με) (\S+)$/.exec(t);
+  const change = here && /^(?:αλλαξε|αντικαταστησε|κανε|μετονομασε)(?: (?:στον|στο) \S+)? (?:το ονομα (?:του |τησ )?)?(?:το |τη |την |τον )?(?:μεταβλητησ? )?(\S+) (?:σε|με) (\S+)$/.exec(t);
   if (change && here && !/^(?:αυτ|πιο|πλαισι|python|γλωσσα|ψευδο)/.test(change[2])) {
     const lower = (s: string) => foldGreek(s), folded = lower(here.text), was = change[1], places = [...folded.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_.])${was.replace(/[^\p{L}\p{N}_]/gu, '\\$&')}(?![\\p{L}\\p{N}_])`, 'gu'))].map((m) => m.index!);
     // The new name as it was said, in capitals where the old one was.
@@ -405,7 +407,11 @@ function arrayTopic(what: string, form: ProgramForm): { text: string; code: Prog
 }
 
 /** What informatics needs at once. Null: it is something else, or needs the planner. */
-export function programRule(raw: string, room: RoomState, pointed: Pointed = {}): VoiceAction | null {
+export function programRule(heard: string, room: RoomState, pointed: Pointed = {}): VoiceAction | null {
+  const english = askedInEnglish(heard);
+  if (english) return showsMessage(heard, english.form) ?? { kind: 'write_program', text: heard.trim().slice(0, 500), program: english.form };
+  const raw = programOnSlide(room, pointed) ? renameSaid(usualOrder(heard)) : usualOrder(heard), mine = asksClearNames(foldedWithDigits(raw).trim()) ? programOnSlide(room, pointed) : undefined;
+  if (mine) return { kind: 'write_program', text: raw.trim().slice(0, 300), elementId: mine.id, program: mine.code === 'python' ? 'python' : 'algorithm' };
   const typed = codeAsSaid(raw) ?? exerciseAsSaid(raw);
   if (typed) return typed;
   // «Φτιάξε δίπλα τον πίνακα τιμών»: the place first.
@@ -470,6 +476,8 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
   if (here && /^(?:καν|βαλ)/.test(t) && !form && !/^(?:που|για|του|τησ|των|ωστε)(?: |$)/.test(rest)) return null;
   // «… με Όσο αντί για Για», and none here to change: written by hand, perhaps.
   if (LOOP.test(t)) return null;
+  const message = showsMessage(raw, theForm);
+  if (message) return message;
   const ready = readInArray(rest.replace(LANG, '').replace(/\s+/g, ' ').trim(), theForm) ?? (informatics || form ? arrayTopic(rest, theForm) : null) ?? readyProgram(topicOf(rest), theForm);
   if (ready) return { kind: 'write_on_board', text: ready.text, code: ready.code };
   // «Γράψε τον ίδιο αλγόριθμο σε Python»: one of ours is known in that form too.
@@ -486,6 +494,24 @@ export function solvedByProgram(problem: string, room: Pick<RoomState, 'subject'
     || (isInformatics(room) && /διαβα[ζσ]|εμφαν|εισαγει|τυπων|πινακα [α-ωa-z]?\[|\b(?:reads?|prints?)\b/.test(t));
 }
 
+/** The names that say nothing, given words of the problem. Only the names change: it stays the program that was tried. */
+export async function clearNames(code: string, unclear: string[], problem: string): Promise<string | null> {
+  if (!unclear.length) return null;
+  const ai = await runConfiguredJsonAI({
+    memory: false, systemPrompt: NAMES_PROMPT, schema: fields({ names: list(fields({ old: text(), new: text() })) }),
+    userPrompt: `The problem: ${problem.slice(0, 900)}\n\nThe program:\n${code}\n\nNames to change: ${unclear.join(', ')}`,
+    maxTokens: 500, fast: true, timeoutMs: 6000,
+  }).catch(() => null);
+  const names = (Array.isArray(ai?.raw.names) ? ai.raw.names : []) as Array<{ old?: unknown; new?: unknown }>;
+  let out = code;
+  for (const n of names) {
+    if (typeof n.old !== 'string' || typeof n.new !== 'string' || !unclear.includes(n.old.trim())) continue;
+    const now = n.new.trim(), next = renamed(out, [{ old: n.old, new: now.length > 2 && now !== now.toUpperCase() ? now[0].toLowerCase() + now.slice(1) : now }]);
+    if (next && !vagueNames(next, '').includes(variablesOf(next).find((v) => v.toLowerCase() === now.toLowerCase().replace(/[\s-]+/g, '_')) ?? '')) out = next;
+  }
+  return out;
+}
+
 /** write_program: the program itself, with nothing around it. ΓΛΩΣΣΑ and the free algorithms are run first; one that does not run is written again. */
 export async function writeProgram(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
   const asked = (step.text ?? '').trim().slice(0, 700);
@@ -496,6 +522,10 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   const there = old ?? programOnSlide(room);
   const form: ProgramForm = step.program ?? (/python/i.test(asked) ? 'python' : old?.code === 'python' ? 'python' : 'algorithm');
   const lang: ProgramLang = form === 'python' ? 'python' : 'glossa';
+  if (old && lang === 'glossa' && asksClearNames(foldedWithDigits(asked).trim())) {
+    const unclear = vagueNames(old.text, ''), named = await clearNames(old.text, unclear.length ? unclear : variablesOf(old.text), slideWords(room));
+    return named && named !== old.text ? { kind: 'write_on_board', text: named, code: 'glossa', elementId: old.id } : { kind: 'none', reply: el ? 'Τα ονόματα λένε ήδη τι κρατά η κάθε μεταβλητή.' : 'The names already say what each variable holds.' };
+  }
   const ask = (more = '') => runConfiguredJsonAI({
     memory: false,
     systemPrompt: PROGRAM_PROMPT,
@@ -509,13 +539,16 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
       `Request: ${asked}`,
       more,
     ].filter(Boolean).join('\n\n'),
-    maxTokens: 1500,
+    maxTokens: 2400,
     fast: true,
     timeoutMs: 14000,
   });
   const read = (ai: Awaited<ReturnType<typeof ask>>): string => {
-    const lines = (Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 2400);
-    return tidyProgram(lang === 'glossa' ? mendGlossa(tidyProgram(lines, lang)) : lines, lang);
+    const lines = (Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 3600);
+    if (lang !== 'glossa') return tidyProgram(lines, lang);
+    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = old ? typedRight : evenNames(typedRight);
+    // ΓΛΩΣΣΑ has its words in capitals, all of them.
+    return form === 'program' ? code.split('\n').map(loud).join('\n') : code;
   };
   const began = Date.now();
   const ai = await ask();
@@ -524,7 +557,8 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   if (!code) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'I couldn’t tell what the program should do.' };
   let doubt: string | undefined;
   if (lang === 'glossa') {
-    const fault = (c: string) => { const r = runProgram(c); return !r ? 'It has no «Αλγόριθμος» or «ΠΡΟΓΡΑΜΜΑ» line.' : r.result.error ? `Line ${r.lineOf[r.result.error.line - 1] ?? r.result.error.line}: ${r.result.error.message}` : ''; };
+    const typed = (c: string) => { const real = realInWhole(c); return real ? `«${real.name}» is declared ΑΚΕΡΑΙΑ and is given a real value.` : ''; };
+    const fault = (c: string) => { const r = runProgram(c); return !r ? 'It has no «Αλγόριθμος» or «ΠΡΟΓΡΑΜΜΑ» line.' : r.result.error ? `Line ${r.lineOf[r.result.error.line - 1] ?? r.result.error.line}: ${r.result.error.message}` : typed(c); };
     let wrong = fault(code);
     // Written again with what went wrong, while the class can still wait for it.
     for (let tries = 0; wrong && tries < 2 && (tries === 0 || Date.now() - began < 7000); tries++) {
@@ -538,6 +572,9 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
       if (again && !fault(again) && !startsFromZero(again)) code = again;
       else doubt = el ? `Ελέγξτε το: η μεταβλητή «${zero}» ξεκινά από το 0, λάθος αν όλες οι τιμές είναι αρνητικές` : `Check it: “${zero}” starts from 0, wrong when every value is negative`;
     }
+    // The teacher's own program keeps its names when something else in it is changed.
+    const unclear = vagueNames(code, `${asked}\n${page?.elements.filter((e): e is TextElement => e.kind === 'text' && !e.code && !isProgram(e.text)).map((e) => e.text).join('\n') ?? ''}`).filter((n) => !old || !variablesOf(old.text).includes(n));
+    if (unclear.length && !wrong && Date.now() - began < 9000) code = (await clearNames(code, unclear, asked)) ?? code;
     if (wrong && !isProgram(code)) return { kind: 'none', reply: 'I couldn’t write a program that runs. Say it in other words.' };
     // It reads well, and stopped with the values we tried: the teacher is told, the class sees the program.
     if (wrong) doubt = el ? `Ελέγξτε το: ${wrong.replace(/^Line/, 'γραμμή')}` : `Check it: ${wrong}`;

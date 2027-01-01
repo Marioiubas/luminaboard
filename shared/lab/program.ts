@@ -143,6 +143,9 @@ export function piecesOf(line: string, lang: ProgramLang): Piece[] {
   return out;
 }
 
+/** A word of the language, which no variable can have as its name. */
+export const isKeyword = (word: string): boolean => GLOSSA_WORDS.has(foldWord(word)) && foldWord(word) !== 'Η';
+
 /** The words of the language in capitals, as ΓΛΩΣΣΑ is written, everything else as it is. */
 export const loud = (line: string): string =>
   piecesOf(line, 'glossa').map((p) => (p.as === 'key' ? p.s.replace(/[\p{L}_]+/gu, (w) => { const f = foldWord(w); return f === 'Η' ? 'Ή' : f; }) : p.s)).join('');
@@ -295,6 +298,9 @@ function plainForm(text: string, given: Given): { source: string; lineOf: number
   });
   return { source: lines.join('\n'), lineOf, data };
 }
+
+/** What is run for it, in plain ΓΛΩΣΣΑ: «Δεδομένα» given their values. */
+export const plainProgram = (text: string): string => plainForm(text, {}).source;
 
 export interface ProgramRun { result: GlossaResult; /** What it read, in order. */ input: string[]; /** Names of «Δεδομένα». */ data: string[]; source: string; lineOf: number[] }
 

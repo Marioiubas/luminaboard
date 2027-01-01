@@ -244,5 +244,15 @@ run(async () => {
   await say('γράψε τη διαφορά ανάμεσα στο Όσο και στο Μέχρις ότου');
   await sleep(600);
   await shot('8-chalkboard');
+  await clean();
+  await say('βάλε λευκό φόντο');
+  await say('φτιάξε ένα πρόγραμμα σε γλώσσα που εμφανίζει γεια');
+  const hi = await once((list) => programs(list).length === 1);
+  check('a program that says hello is written at once', hi && /ΓΡΑΨΕ 'Γεια'/.test(programs(hi)[0].text), JSON.stringify(await items()));
+  await clean();
+  await say('γράψε σε γλώσσα ένα πρόγραμμα για το ταμείο ενός σινεμά');
+  const cinema = await once((list) => programs(list).length === 1), made = cinema && programs(cinema)[0].text;
+  check('its variables are named after the problem, its words are in capitals, money is a real number', made && /ΠΡΑΓΜΑΤΙΚΕΣ: τιμή, εισπράξεις/.test(made) && /ΑΝ ηλικία < 12 ΤΟΤΕ/.test(made) && /εισπράξεις ← εισπράξεις \+ τιμή/.test(made) && !/Τέλος_|Σ ←/.test(made), made);
+  await shot('9-names');
   check('no page errors', !errors.length, errors.join(' | '));
 });

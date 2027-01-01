@@ -157,6 +157,10 @@ language in colour, never broken into other lines.
   with arrays" gives one without its solution; "write the solution under it" gives the one tested in the ΓΛΩΣΣΑ workbench.
 - **Written by the AI** (`write_program`): anything else. ψευδογλώσσα and ΓΛΩΣΣΑ are run by the app before the class sees them;
   a program that stops is written once more with its error. If it still stops, the teacher alone is told to check it.
+- **Its names say what they hold** (`shared/lab/programNames.ts`): one letter, a cut word or capitals (`θ`, `εμβ`, `Τ_ΚΑΤ`) are found
+  by the app, the AI is asked only for other names, and the app puts them in everywhere, so it stays the program that was run.
+  Names that the exercise gives itself are kept. A whole number that is given a real value is declared ΠΡΑΓΜΑΤΙΚΗ.
+  "Use clearer variable names" does the same for the program on the slide.
 - **About the program on the slide**: "run it", "what will it show", "how many times does the loop run", "the table of values",
   "with Όσο instead of Για", "change 100 to 50" are answered by running or changing it (`shared/lab/program.ts`), so the values
   are the program's own. Python is not run.
