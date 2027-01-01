@@ -1,5 +1,5 @@
 import { isProgram, loud, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
-import { evenNames, realInWhole, renamed, rightTypes, usedOnly, vagueNames, variablesOf } from '../../shared/lab/programNames';
+import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, vagueNames, variablesOf } from '../../shared/lab/programNames';
 import type { DiagramElement, RoomState, TextElement, VoiceAction } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
 import { NAMES_PROMPT, PROGRAM_CHECK_PROMPT, PROGRAM_PROMPT } from '../prompts/liveLesson';
@@ -562,7 +562,7 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   const read = (ai: Awaited<ReturnType<typeof ask>>): string => {
     const lines = (Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 3600);
     if (lang !== 'glossa') return tidyProgram(lines, lang);
-    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = old ? typedRight : evenNames(usedOnly(typedRight));
+    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = shortDeclarations(old ? typedRight : ownTitle(evenNames(usedOnly(typedRight))));
     // ΓΛΩΣΣΑ has its words in capitals, all of them.
     return form === 'program' ? code.split('\n').map(loud).join('\n') : code;
   };
@@ -572,7 +572,7 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   if (!code) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'I couldn’t tell what the program should do.' };
   let doubt: string | undefined;
   if (lang === 'glossa') {
-    const typed = (c: string) => { const real = realInWhole(c); return real ? `«${real.name}» is declared ΑΚΕΡΑΙΑ and is given a real value.` : ''; };
+    const typed = (c: string) => { const real = realInWhole(c), twice = nameTwice(c); return real ? `«${real.name}» is declared ΑΚΕΡΑΙΑ and is given a real value.` : twice ? `«${twice}» is a variable and also the name of a function or procedure: capitals make no difference, so they need different names.` : ''; };
     const fault = (c: string) => { const r = runProgram(c); return !r ? 'It has no «Αλγόριθμος» or «ΠΡΟΓΡΑΜΜΑ» line.' : r.result.error ? `Line ${r.lineOf[r.result.error.line - 1] ?? r.result.error.line}: ${r.result.error.message}` : typed(c); };
     let wrong = fault(code);
     // Written again with what went wrong, while the class can still wait for it.
@@ -580,6 +580,11 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
       console.warn(`[program] does not run (${form}): ${wrong}`);
       const again = read(await ask(`Your last answer does not run:\n${code}\n${wrong}\nWrite the whole program again, correct.`).catch(() => null)), still = again ? fault(again) : wrong;
       if (again && (!still || isProgram(again))) { code = again; wrong = still; }
+    }
+    const typedIn = wrong || old || spent() > 12000 ? null : logicalRead(code);
+    if (typedIn) {
+      const again = read(await ask(`Your last answer:\n${code}\n«${typedIn}» is ΛΟΓΙΚΗ and is read from the keyboard. Read the answer as text, 'ΝΑΙ' or 'ΟΧΙ', in a variable of ΧΑΡΑΚΤΗΡΕΣ, compare it with 'ΝΑΙ', and write the whole program again.`).catch(() => null));
+      if (again && !fault(again) && !logicalRead(again)) code = again;
     }
     const zero = wrong ? null : startsFromZero(code);
     if (zero) {
