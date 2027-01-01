@@ -19,7 +19,7 @@ import { layoutSpec } from './diagramEngine';
 import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { inGlossa, programsIn } from '../../shared/lab/program';
-import { commandLines, englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from './schoolTerms';
+import { classicProgram, commandLines, englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutAsides, withoutEnglishTwin, withoutValue } from './schoolTerms';
 import { parseMath, variablesIn } from '../../shared/math/equivalence';
 import { checkSteps } from '../../shared/math/steps';
 import { numberOf } from '../../shared/math/study';
@@ -339,7 +339,10 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   }
   for (const raw of given) {
     const b = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; content?: unknown };
-    const plain = typeof b.content === 'string' ? b.content.trim() : '', said = terms ? wellAccented(plain) : plain;
+    const plain = typeof b.content === 'string' ? b.content.trim() : '', accented = terms ? wellAccented(plain) : plain;
+    // In a lesson about something else the symbols of ΓΛΩΣΣΑ are not explained.
+    const said = terms && !task && b.type !== 'heading' && b.type !== 'math' && !programsIn(accented).some((p) => p.code) ? withoutAsides(accented, topic) : accented;
+    if (plain && !said && blocks[blocks.length - 1]?.type === 'heading') bare.add(blocks[blocks.length - 1]);
     const content = greek ? said : pointDecimals(said);
     if (!content) continue;
     // The form of a command sent as a formula is a program too.
@@ -351,9 +354,10 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     }
     if (parts.some((p) => p.code)) {
       for (const p of parts) {
-        const code = p.code ? inGlossa(p.s) : null;
+        // A program that would stop at a value nobody gave is not shown: the app's own one for a classic algorithm, or none.
+        const good = p.code ? inGlossa(p.s) : null, lacks = good ? withoutValue(good) : null, code = lacks ? classicProgram(topic) : good;
         if (p.code && !code) {
-          console.warn(`[notes] left out, not ΓΛΩΣΣΑ: ${p.s.replace(/\n/g, ' ⏎ ').slice(0, 300)}`);
+          console.warn(`[notes] left out, ${lacks ? `«${lacks}» has no value` : 'not ΓΛΩΣΣΑ'}: ${p.s.replace(/\n/g, ' ⏎ ').slice(0, 300)}`);
           // Not shown to a class as ΓΛΩΣΣΑ; nor the words that announce it.
           if (/:\s*$/.test(blocks[blocks.length - 1]?.content ?? '') && blocks[blocks.length - 1].type !== 'heading') blocks.pop();
           if (blocks[blocks.length - 1]?.type === 'heading') bare.add(blocks[blocks.length - 1]);
@@ -371,6 +375,8 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     });
   }
   for (let i = blocks.length - 1; i >= 0; i--) if (bare.has(blocks[i]) && (blocks[i + 1]?.type ?? 'heading') === 'heading') blocks.splice(i, 1);
+  // The notes end with something said, not with a heading whose words did not fit.
+  while (!task && blocks.length > 1 && blocks[blocks.length - 1].type === 'heading') blocks.pop();
   if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
   const named = (typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic;
   const title = finalSigmas(richTextToUnicode(terms ? withoutEnglishTwin(named) : named)).slice(0, 90);

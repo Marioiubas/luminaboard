@@ -1,4 +1,5 @@
-import { inGlossa, programsIn } from '../../shared/lab/program';
+import { inGlossa, programsIn, runProgram } from '../../shared/lab/program';
+import { readyProgram } from './readyPrograms';
 import { foldGreek } from './voiceRulesEl';
 
 /** The words of the Λύκειο book for each topic of informatics: a class that is examined in «ώθηση» is not to read «push» on the board. */
@@ -18,10 +19,14 @@ const TERMS: [RegExp, string][] = [
 ];
 /** What holds for every program of the lesson. */
 const PROGRAMS = /στοιβ|ουρα|λιστ|προγραμμ|αλγοριθμ|εντολ|συνθηκ|επαναληψ|επιλογ|βροχ|μεταβλητ|σταθερ|τελεστ|εκφρασ|πινακ(?:εσ|ων)|διαστατ|ταξινομ|αναζητησ|διαδικασι|συναρτησ|παραμετρ|δομ(?:η|εσ|ων|ησ)(?!\p{L})|λογικ|λαθ|γλωσσα|ψευδογλωσσ/u;
-const ALWAYS = 'In a program or a condition «=» compares and «←» gives a value; different is <>, whole division DIV, its remainder MOD, power ^; ΚΑΙ, Ή, ΟΧΙ join conditions; types ΑΚΕΡΑΙΕΣ, ΠΡΑΓΜΑΤΙΚΕΣ, ΧΑΡΑΚΤΗΡΕΣ, ΛΟΓΙΚΕΣ; words between single quotes. Never write or mention ==, !=, %, // or anything of another language. A whole program: ΠΡΟΓΡΑΜΜΑ Όνομα, ΜΕΤΑΒΛΗΤΕΣ, ΑΚΕΡΑΙΕΣ: x, y, ΑΡΧΗ, its commands, ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. A program or the form of a command is a text block, never a math block.';
+const ALWAYS = 'In a program or a condition «=» compares and «←» gives a value; different is <>, whole division DIV, its remainder MOD, power ^; ΚΑΙ, Ή, ΟΧΙ join conditions; types ΑΚΕΡΑΙΕΣ, ΠΡΑΓΜΑΤΙΚΕΣ, ΧΑΡΑΚΤΗΡΕΣ, ΛΟΓΙΚΕΣ; words between single quotes; the two values of a condition are ΑΛΗΘΗΣ and ΨΕΥΔΗΣ. Never write or mention ==, !=, %, // or anything of another language. A whole program: ΠΡΟΓΡΑΜΜΑ Όνομα, ΜΕΤΑΒΛΗΤΕΣ, ΑΚΕΡΑΙΕΣ: x, y, ΑΡΧΗ, its commands, ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ; it reads or sets every value before it uses it, tables and Ν too. A program or the form of a command is a text block, never a math block.';
 /** They are for writing with, not for writing about, unless the lesson is about them. */
 const NOT_ASKED = ' These are for you to write with: the notes say nothing about them, since the topic is another one.';
 const ABOUT_THEM = /μεταβλητ|σταθερ|τελεστ|εκφρασ|εκχωρ|τυπο|λογικ|συνθηκ|επιλογ|γλωσσα|λαθ/u;
+/** …and what is said about them all the same, sentence by sentence: the symbols and types, and the operators of arithmetic. */
+const SYMBOLS = [/[«"'“(][=←][»"'”)]|(?<!\p{L})(?:το|του|με|συμβολο|τελεστησ) [=←](?= )/u, /διαφορ[^.]{0,40}<>|<>[»"'”]?[^.]{0,30}διαφορ/u, /(?<!\p{L})και, η,?(?: και)? οχι(?!\p{L})/u];
+const NUMBERS = [/(?<!\p{L})div(?!\p{L})(?![^]*=)[^]*(?<!\p{L})mod(?!\p{L})(?![^]*=)/u, /\^[»"'”]?[^.]{0,14}δυναμη|δυναμη[^.]{0,14}\^/u, /ακεραιεσ, πραγματικεσ/, /μονα εισαγωγικα/];
+const ABOUT_ALL = /μεταβλητ|σταθερ|τελεστ|εκφρασ|εκχωρ|αναθεσ|τυπο|λογικ|γλωσσα|λαθ|συμβολ|προγραμματισμ|(?<!\p{L})(?:div|mod)(?!\p{L})|[=←<>^]/u;
 const INFORMATICS = /πληροφορικ|αεππ|αναπτυξη εφαρμογων|informatics|computer science/;
 const OF_ITSELF = /στοιβ|δομ(?:η|εσ|ων|ησ) δεδομενων|συνδεδεμεν|υποπρογραμμ|αλγοριθμ/;
 const OTHER_LANGUAGE = /python|παιθον|java|(?<!\p{L})c\+\+|αγγλικ|english/iu;
@@ -38,6 +43,26 @@ export function schoolTerms(said: string, subject = ''): string {
   return own.length ? `Words of the Greek school book, which the exams use. Write these and no English ones, not even in brackets:\n${own.join('\n')}${form}` : '';
 }
 
+/** A text of the notes without its sentences about the symbols of ΓΛΩΣΣΑ, in a lesson about something else. */
+export function withoutAsides(text: string, topic: string): string {
+  const t = foldGreek(topic);
+  if (ABOUT_ALL.test(t)) return text;
+  const asides = ABOUT_THEM.test(t) ? NUMBERS : [...SYMBOLS, ...NUMBERS];
+  return (text.match(/[^]+?(?:[.;!·](?=\s|$)|$)/g) ?? []).filter((s) => !asides.some((a) => a.test(foldGreek(s)))).join('').trim();
+}
+
+/** The name that a whole program uses before anything gives it a value, or that it does not declare. */
+export function withoutValue(code: string): string | null {
+  if (!/^\s*(?:ΠΡΟΓΡΑΜΜΑ|Αλγόριθμος)(?!\p{L})/iu.test(code)) return null;
+  return /«([^»]+)» δεν έχει (?:τιμή|δηλωθεί)|^Η ([^\s«]+) δεν έχει τιμή/u.exec(runProgram(code)?.result.error?.message ?? '')?.slice(1).find(Boolean) ?? null;
+}
+
+/** The app's own program for a classic algorithm that the notes are about, tested. */
+export function classicProgram(topic: string): string | null {
+  const t = foldGreek(topic), name = /φυσαλιδ|ευθειασ ανταλλαγ/.test(t) ? 'φυσαλιδα' : /δυαδικ\p{L}* αναζητησ/u.test(t) ? 'δυαδικη αναζητηση' : /(?:σειριακ|γραμμικ)\p{L}* αναζητησ/u.test(t) ? 'σειριακη αναζητηση' : '';
+  return name ? readyProgram(name, 'program')?.text ?? null : null;
+}
+
 /** What is wrong for certain in a text about ΓΛΩΣΣΑ, in words for the AI to put right. */
 export function glossaSlips(text: string): string[] {
   const t = foldGreek(text), no = (i: number) => /δεν |χωρισ |ουτε |οχι /.test(t.slice(Math.max(0, i - 60), i + 60)), out: string[] = [];
@@ -47,8 +72,10 @@ export function glossaSlips(text: string): string[] {
   if (/(?:front|rear) ?(?:=|←) ?[-–−] ?1/.test(t)) out.push('an empty queue has front = 0 and rear = 0, and the places start from 1');
   const same = t.search(/[=!]=(?!=)/), gives = t.search(/(?<!\p{L})(?:το|του|με|τελεστησ|συμβολο) [«"']?= ?[»"']? [^.←\n]{0,40}(?:αναθεσ|εκχωρησ)/u);
   if ((same >= 0 && !/δεν (?:υπαρχ|εχει|γραφ)/.test(t.slice(Math.max(0, same - 60), same + 60))) || (gives >= 0 && !no(gives))) out.push('in ΓΛΩΣΣΑ «=» compares and «←» gives a value; there is no ==');
-  const not = programsIn(text).filter((p) => p.code && !inGlossa(p.s));
+  const programs = programsIn(text).filter((p) => p.code), not = programs.filter((p) => !inGlossa(p.s));
   if (not.length) out.push(`this is not ΓΛΩΣΣΑ: «${not[0].s.split('\n')[0].trim()} …». Write only commands that ΓΛΩΣΣΑ has, with its ΜΕΤΑΒΛΗΤΕΣ and ΑΡΧΗ, or tell the steps in words`);
+  const empty = programs.map((p) => withoutValue(inGlossa(p.s) ?? '')).find(Boolean);
+  if (empty) out.push(`the program uses «${empty}» before anything gives it a value, or does not declare it: read it or set it first`);
   return out;
 }
 
@@ -69,6 +96,7 @@ export const withDiv = (latex: string): string => latex
 
 /** Accents that the AI puts wrong in the words of the lesson, and «Επανάλαβε … Μέχρις_ότου», which begins with «Αρχή_επανάληψης». */
 export const wellAccented = (text: string): string => text
+  .replace(/(?<!\p{L})ΑΛΗΘΕΣ(?!\p{L})/gu, 'ΑΛΗΘΗΣ').replace(/(?<!\p{L})ΨΕΥΔΕΣ(?!\p{L})/gu, 'ΨΕΥΔΗΣ')
   .replace(/^([ \t]*)Επανάλαβε[ \t]*(?=\n(?:(?!^[ \t]*Τέλος_επανάληψης)[\s\S])*?^[ \t]*Μέχρις[_ ]ότου)/gm, '$1Αρχή_επανάληψης').replace(/^([ \t]*)ΕΠΑΝΑΛΑΒΕ[ \t]*(?=\n(?:(?!^[ \t]*ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ)[\s\S])*?^[ \t]*ΜΕΧΡΙΣ[_ ]ΟΤΟΥ)/gm, '$1ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ')
   .replace(/(?<=[\p{L}\]])\[([\p{L}\d]+(?:[+\-−]\d)?), ([\p{L}\d]+(?:[+\-−]\d)?)\]/gu, '[$1,$2]')
   .replace(/υποπρογραμμα(?!\p{L})/gu, 'υποπρόγραμμα').replace(/Υποπρογραμμα(?!\p{L})/gu, 'Υποπρόγραμμα')
