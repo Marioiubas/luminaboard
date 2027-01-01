@@ -18,8 +18,8 @@ import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
 import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
-import { isGlossa, programsIn } from '../../shared/lab/program';
-import { englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from './schoolTerms';
+import { inGlossa, programsIn } from '../../shared/lab/program';
+import { commandLines, englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from './schoolTerms';
 import { parseMath, variablesIn } from '../../shared/math/equivalence';
 import { checkSteps } from '../../shared/math/steps';
 import { numberOf } from '../../shared/math/study';
@@ -342,19 +342,22 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     const plain = typeof b.content === 'string' ? b.content.trim() : '', said = terms ? wellAccented(plain) : plain;
     const content = greek ? said : pointDecimals(said);
     if (!content) continue;
-    if (b.type === 'math') {
+    // The form of a command sent as a formula is a program too.
+    const lines = terms && b.type === 'math' ? commandLines(content) : content, parts = terms && b.type !== 'heading' && lines ? programsIn(lines) : [];
+    if (b.type === 'math' && !(parts.length && parts.every((p) => p.code))) {
       const latex = content.replace(/^\$+|\$+$/g, '').slice(0, 400);
       formula(greek ? toGreekNotation(latex) : latex);
       continue;
     }
-    const parts = terms && b.type !== 'heading' ? programsIn(content) : [];
     if (parts.some((p) => p.code)) {
       for (const p of parts) {
-        if (p.code && !isGlossa(p.s)) {
+        const code = p.code ? inGlossa(p.s) : null;
+        if (p.code && !code) {
+          console.warn(`[notes] left out, not ΓΛΩΣΣΑ: ${p.s.replace(/\n/g, ' ⏎ ').slice(0, 300)}`);
           // Not shown to a class as ΓΛΩΣΣΑ; nor the words that announce it.
           if (/:\s*$/.test(blocks[blocks.length - 1]?.content ?? '') && blocks[blocks.length - 1].type !== 'heading') blocks.pop();
           if (blocks[blocks.length - 1]?.type === 'heading') bare.add(blocks[blocks.length - 1]);
-        } else blocks.push(p.code ? { type: 'text', content: p.s, code: 'glossa' } : { type: 'text', content: wholeSentences(finalSigmas(plainSubscripts(richTextToUnicode(p.s))), 700) });
+        } else blocks.push(code ? { type: 'text', content: code, code: 'glossa' } : { type: 'text', content: wholeSentences(finalSigmas(plainSubscripts(richTextToUnicode(p.s))), 700) });
       }
       continue;
     }

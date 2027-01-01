@@ -116,6 +116,7 @@ globalThis.fetch = async (url, init) => {
     raw = { lines: /does not run/.test(asked) ? lines : lines.filter((l) => l !== 'Τέλος_αν'), reply: '' };
   }
   // Notes with a function in them, the first time with a command that ΓΛΩΣΣΑ does not have.
+  if (/Notes on: [^\n]*επανάληψ/.test(asked)) raw = { title: 'Δομές επανάληψης', reply: '', blocks: [{ type: 'heading', content: 'Η εντολή «Όσο»' }, { type: 'math', content: '\\text{Όσο συνθήκη επανάλαβε}\\\\\\text{εντολές}\\\\\\text{Τέλος\\_επανάληψης}' }, { type: 'heading', content: 'Τρεις σχέσεις' }, { type: 'math', content: 'a = 1 \\\\ b = 2 \\\\ c = 3' }, { type: 'text', content: 'Ισχύουν και οι τρεις μαζί.' }, { type: 'heading', content: 'Παράδειγμα' }, { type: 'text', content: 'Πρόγραμμα ΓΙΝΟΜΕΝΑ\nΑΚΕΡΑΙΕΣ: i, j\nΓια i από 1 έως 3\nΓια j από 1 μέχρι 2\nΓράψε i · j\nΤέλος_επανάληψης\nΤέλος_επανάληψης\nΤέλος ΓΙΝΟΜΕΝΑ' }] };
   if (/Notes on: [^\n]*υποπρογρ/.test(asked)) raw = { title: 'Τα υποπρογράμματα', reply: '', blocks: [{ type: 'heading', content: 'Συνάρτηση' }, { type: 'text', content: /was wrong/.test(asked) ? 'Η συνάρτηση υπολογίζει μία τιμή και την επιστρέφει με το όνομά της.' : 'Η συνάρτηση δίνει την τιμή της με την εντολή ΕΠΙΣΤΡΕΨΕ.' },
     { type: 'example', content: 'ΣΥΝΑΡΤΗΣΗ Εμβαδόν(α, β): ΠΡΑΓΜΑΤΙΚΗ\nΜΕΤΑΒΛΗΤΕΣ\nΠΡΑΓΜΑΤΙΚΕΣ: α, β\nΑΡΧΗ\nΕμβαδόν ← α * β\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ' }, { type: 'bullet', content: 'Καλείται μέσα σε έκφραση: x ← Εμβαδόν(3, 4)' }] };
   // A list that gets one more point while an explanation stands under it.

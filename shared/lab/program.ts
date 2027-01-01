@@ -162,11 +162,28 @@ const SHUTS: Record<string, RegExp> = {
   ΓΙΑ: /^ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ$/, ΟΣΟ: /^ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ$/, ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ: /^ΜΕΧΡΙΣ_ΟΤΟΥ$/, ΑΝ: /^ΤΕΛΟΣ_ΑΝ$/, ΕΠΙΛΕΞΕ: /^ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ$/,
 };
 
+/** «Πρόγραμμα Χ», «ΑΚΕΡΑΙΕΣ: i, j», «ΑΡΧΗ», «ΤΕΛΟΣ»: what stands around the commands of a program. */
+const CELLS = `${NAME}(?:\\s*\\[[^\\]]*\\])?`;
+const DECLARES = new RegExp(`^${KIND}\\s*:?\\s*${CELLS}(?:\\s*,\\s*${CELLS})*$`, 'u');
+const FRAME = new RegExp(`^(?:(?:ΠΡΟΓΡΑΜΜΑ|Πρόγραμμα|ΑΛΓΟΡΙΘΜΟΣ|Αλγόριθμος)\\s+${NAME}|(?:ΤΕΛΟΣ|Τέλος)(?:_ΠΡΟΓΡΑΜΜΑΤΟΣ|_προγράμματος)?(?:\\s+${NAME})?|ΓΛΩΣΣΑ|(?:ΜΕΤΑΒΛΗΤΕΣ|Μεταβλητές)\\s*:?|ΑΡΧΗ|Αρχή)$`, 'u');
+/** A command that stands on a line of its own; a sentence that begins with «Γράψε» is none. */
+const ITEM = `(?:'[^']*'|"[^"]*"|«[^»]*»|${CELLS}(?:\\s*\\([^()]*\\))?|\\d+(?:[.,]\\d+)?)`;
+const COMMAND = new RegExp(`^(?:${CELLS}\\s*(?:←|<-)\\s*(?:[^.;:«»]|\\.(?=\\d)|«[^»]*»)+|(?:διάβασε|διαβασε|γράψε|γραψε|εμφάνισε|εμφανισε|εκτύπωσε|εκτυπωσε)\\s+${ITEM}(?:\\s*(?:[-+*/^,·]|(?:div|mod)(?![\\p{L}]))\\s*${ITEM})*|κάλεσε\\s+${NAME}\\s*\\(.*\\))$`, 'iu');
+
 /** A text with lines of a program in it, in its parts: the words as they are, the program with its indentation. */
 export function programsIn(text: string): { code: boolean; s: string }[] {
-  const lines = text.replace(/\r/g, '').split('\n').filter((l) => !/^\s*```/.test(l)), out: { code: boolean; s: string }[] = [];
-  let words: string[] = [];
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => !/^\s*```/.test(l)).map((l) => JOINED.reduce((was, [from, to]) => was.replace(new RegExp(`^(\\s*)${from.source}`, 'iu'), (all) => all.replace(from, to)), l)), out: { code: boolean; s: string }[] = [];
+  let words: string[] = [], run: string[] = [], blocks = 0;
   const flush = () => { const s = words.join('\n').trim(); if (s) out.push({ code: false, s }); words = []; };
+  const close = () => {
+    if (!run.length) return;
+    const s = run.join('\n'), frame = run.some((l) => FRAME.test(l.trim())), commands = run.some((l) => COMMAND.test(l.trim()));
+    // A few commands without a frame are shown as a program when they are one; else they stay words.
+    if (blocks || (run.length > 1 && commands && (frame || inGlossa(s)))) { flush(); out.push({ code: true, s: tidyGlossa(s) }); } else words.push(...run);
+    run = []; blocks = 0;
+  };
+  /** Whether what was opened with «Πρόγραμμα» or «ΑΡΧΗ» is not closed yet: an empty line in it does not end it. */
+  const within = () => run.some((l) => FRAME.test(l.trim())) && !/^ΤΕΛΟΣ(?:_ΠΡΟΓΡΑΜΜΑΤΟΣ)?$/.test(wordsOf(run[run.length - 1])[0] ?? '');
   for (let i = 0; i < lines.length; i++) {
     const first = wordsOf(lines[i])[0] ?? '', shut = SHUTS[first];
     let end = -1;
@@ -175,11 +192,13 @@ export function programsIn(text: string): { code: boolean; s: string }[] {
       if (w !== 'ΣΥΝΑΡΤΗΣΗ' && SHUTS[w] && String(SHUTS[w]) === String(shut)) deep++;
       else if (shut.test(w) && --deep === 0) end = j;
     }
-    if (end < i + 2) { words.push(lines[i]); continue; }
-    flush();
-    out.push({ code: true, s: tidyGlossa(lines.slice(i, end + 1).filter((l) => l.trim()).join('\n')) });
-    i = end;
+    if (end >= i + 2) {
+      run.push(...lines.slice(i, end + 1).filter((l) => l.trim())); blocks++;
+      i = end;
+    } else if (FRAME.test(lines[i].trim()) || DECLARES.test(lines[i].trim()) || COMMAND.test(lines[i].trim())) run.push(lines[i]);
+    else if (lines[i].trim() || !within()) { close(); words.push(lines[i]); }
   }
+  close();
   flush();
   return out;
 }
@@ -194,6 +213,31 @@ export function isGlossa(code: string): boolean {
   const first = wordsOf(code.split('\n')[0])[0] ?? '';
   if (first === 'ΑΛΓΟΡΙΘΜΟΣ' || first === 'ΠΡΟΓΡΑΜΜΑ') return isProgram(code) || isProgram(mendGlossa(code));
   return first === 'ΣΥΝΑΡΤΗΣΗ' || first === 'ΔΙΑΔΙΚΑΣΙΑ' ? isProgram(`ΠΡΟΓΡΑΜΜΑ Κύριο\nΑΡΧΗ\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\n\n${code}`) : isProgram(`Αλγόριθμος Κύριος\n${code}\nΤέλος Κύριος`);
+}
+
+/** The same program as ΓΛΩΣΣΑ writes it, its small slips put right and its frame made whole. Null: it is not ΓΛΩΣΣΑ. */
+export function inGlossa(code: string): string | null {
+  const spoken = code.split('\n').map((raw) => {
+    const line = raw.trim().replace(/«([^»']*)»/g, "'$1'"), first = wordsOf(line)[0] ?? '';
+    return line.split(/('[^']*')/).map((p, i) => (i % 2 ? p : p.replace(/\s*[·×]\s*/g, ' * ')
+      .replace(/^((?:Για)\s.*?)\s(?:έως|εως|ως)\s/iu, (_, a: string) => `${a} ${/^ΓΙΑ/u.test(a) ? 'ΜΕΧΡΙ' : 'μέχρι'} `)
+      .replace(/^((?:τέλος|τελος)[ _](?:επανάληψης|επαναληψης|αν|επιλογών))\s+.+$/iu, '$1'))).join('')
+      .replace(/^((?:Για)\s.+?)\s+επανάλαβε$/iu, '$1')
+      .replace(/^\p{Ll}/u, (c) => (GLOSSA_WORDS.has(first) ? c.toUpperCase() : c));
+  }).join('\n');
+  const good = (s: string | null) => (s && isGlossa(s) ? tidyGlossa(s) : null);
+  const begins = wordsOf(spoken)[0] ?? '', whole = /^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ|ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ)$/.test(begins);
+  const lines = spoken.split('\n').map((l) => l.trim()).filter(Boolean), framed = lines.some((l) => FRAME.test(l) || DECLARES.test(l));
+  const rebuilt = (): string | null => {
+    if (!framed || /^(?:ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ|ΣΤΑΘΕΡΕΣ|Συνάρτηση|Διαδικασία|Σταθερές)(?![\p{L}_])/mu.test(spoken)) return null;
+    const declared = lines.filter((l) => DECLARES.test(l)), body = lines.filter((l) => !DECLARES.test(l) && !FRAME.test(l));
+    if (!body.length) return null;
+    if (!declared.length) return body.join('\n');
+    const name = lines.map((l) => /^(?:ΠΡΟΓΡΑΜΜΑ|Πρόγραμμα|ΑΛΓΟΡΙΘΜΟΣ|Αλγόριθμος)\s+(\S+)$/u.exec(l)?.[1]).find(Boolean) ?? 'Παράδειγμα';
+    return [`ΠΡΟΓΡΑΜΜΑ ${name}`, 'ΜΕΤΑΒΛΗΤΕΣ', ...declared.map((l) => l.replace(new RegExp(`^(${KIND})\\s*:?\\s*`, 'u'), '$1: ')), 'ΑΡΧΗ', ...body, 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'].map(loud).join('\n');
+  };
+  const mended = () => (whole ? mendGlossa(tidyGlossa(spoken)) : mendGlossa(`Αλγόριθμος Κύριος\n${tidyGlossa(spoken)}\nΤέλος Κύριος`).split('\n').slice(1, -1).join('\n'));
+  return good(spoken) ?? good(mended()) ?? good(rebuilt());
 }
 
 const NUMBERS = [5, 8, 3, 12, 7, 10, 4, 9, 6, 2, 15, 11, 14, 1, 13];
