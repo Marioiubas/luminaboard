@@ -254,7 +254,7 @@ Rules
 - An everyday thing is drawn too, with the nearest parts (a tree = plant, a child = person). Who pushes stands behind the body, with one arrow from the person to it; who pulls stands in front, with one arrow from the body to the person: the body moves the way the arrow points.
 - "reply" stays empty. Only if you cannot tell what to show, reply with no panels and a short question back in "reply".`;
 
-export const NOTES_PROMPT_VERSION = 'notes@2027-01-01.3';
+export const NOTES_PROMPT_VERSION = 'notes@2027-01-01.4';
 
 /** write_notes: notes on a topic, for the board. */
 export const NOTES_PROMPT = `You write the notes on one topic that a very good teacher would put on the board for a Λύκειο class (ages 15–18): complete enough to study from, and easy to read from the back of the room.
