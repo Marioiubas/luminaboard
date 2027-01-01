@@ -1927,6 +1927,8 @@ export interface CopilotBlock {
   type: CopilotBlockType;
   /** Plain text; `math` blocks hold KaTeX-compatible LaTeX without $ delimiters. */
   content: string;
+  /** The content is lines of a program: they keep their own breaks. */
+  code?: 'glossa' | 'python';
 }
 
 export interface CopilotSlidePlan {

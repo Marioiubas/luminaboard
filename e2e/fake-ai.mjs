@@ -115,6 +115,9 @@ globalThis.fetch = async (url, init) => {
     const lines = ['Αλγόριθμος Βαθμός', "Εμφάνισε 'Δώσε βαθμό'", 'Διάβασε β', 'Αν β >= 10 τότε', "Εμφάνισε 'Περνάει'", 'Αλλιώς', "Εμφάνισε 'Δεν περνάει'", 'Τέλος_αν', 'Τέλος Βαθμός'];
     raw = { lines: /does not run/.test(asked) ? lines : lines.filter((l) => l !== 'Τέλος_αν'), reply: '' };
   }
+  // Notes with a function in them, the first time with a command that ΓΛΩΣΣΑ does not have.
+  if (/Notes on: [^\n]*υποπρογρ/.test(asked)) raw = { title: 'Τα υποπρογράμματα', reply: '', blocks: [{ type: 'heading', content: 'Συνάρτηση' }, { type: 'text', content: /was wrong/.test(asked) ? 'Η συνάρτηση υπολογίζει μία τιμή και την επιστρέφει με το όνομά της.' : 'Η συνάρτηση δίνει την τιμή της με την εντολή ΕΠΙΣΤΡΕΨΕ.' },
+    { type: 'example', content: 'ΣΥΝΑΡΤΗΣΗ Εμβαδόν(α, β): ΠΡΑΓΜΑΤΙΚΗ\nΜΕΤΑΒΛΗΤΕΣ\nΠΡΑΓΜΑΤΙΚΕΣ: α, β\nΑΡΧΗ\nΕμβαδόν ← α * β\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ' }, { type: 'bullet', content: 'Καλείται μέσα σε έκφραση: x ← Εμβαδόν(3, 4)' }] };
   // A list that gets one more point while an explanation stands under it.
   const LIST = ['Αιτίες του πολέμου:', '• Ο ιμπεριαλιστικός ανταγωνισμός των μεγάλων δυνάμεων για αγορές και αποικίες', '• Ο μιλιταρισμός και ο αγώνας εξοπλισμών, κυρίως μεταξύ Γερμανίας και Βρετανίας', '• Οι συμμαχίες και το σύστημα των αλληλοεξαρτώμενων υποχρεώσεων των κρατών', '• Ο εθνικισμός και οι διεκδικήσεις των λαών των Βαλκανίων'];
   if (/Teacher said: "Lumina, γράψε τις αιτίες του πολέμου σε λίστα"/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: LIST.join('\n') }] };

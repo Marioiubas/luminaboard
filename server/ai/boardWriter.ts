@@ -18,7 +18,8 @@ import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
 import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
-import { englishTerms, schoolTerms, withoutEnglishTwin } from './schoolTerms';
+import { programsIn } from '../../shared/lab/program';
+import { englishTerms, glossaSlips, schoolTerms, withoutEnglishTwin } from './schoolTerms';
 import { parseMath, variablesIn } from '../../shared/math/equivalence';
 import { checkSteps } from '../../shared/math/steps';
 import { numberOf } from '../../shared/math/study';
@@ -213,6 +214,13 @@ export function englishWords(blocks: unknown): string[] {
   return [...new Set(texts.flatMap((t) => (/[α-ω]/i.test(t) ? t.replace(/https?:\S+|\b(?:laser|radar|sonar|internet|online)\b|\$[^$]*\$|\\[a-z]+|\([^)]*\)|«[^»]*»/gi, ' ').match(/(?<![\p{L}\d_./-])[a-z]{5,}(?![\p{L}\d_./(-])/gu) ?? [] : [])))];
 }
 
+/** A text that is too long ends with its last whole sentence, never in the middle of a word. */
+export function wholeSentences(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const cut = text.slice(0, most), end = Math.max(...['. ', '.\n', '; ', '! ', '· '].map((e) => cut.lastIndexOf(e)));
+  return end > most / 3 ? cut.slice(0, end + 1).replace(/·$/, '.') : `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 1))}…`;
+}
+
 /** An exercise is not notes: its words, then how it is solved, and no theory. */
 function exerciseNote(step: VoiceAction, greek: boolean): string {
   const n = step.questionCount ?? 1, solved = step.length === 'solved';
@@ -290,7 +298,11 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const english = (blocks: unknown): string[] => (terms ? englishTerms((Array.isArray(blocks) ? blocks : []).map((b) => { const part = b as { type?: unknown; content?: unknown } | null; if (!part || part.type === 'math' || typeof part.content !== 'string') return ''; part.content = withoutEnglishTwin(part.content); return part.content; }).join('\n')) : englishWords(blocks));
   const slips = terms ? english(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : greek && !/πληροφορικ|αγγλικ|informatics|english/i.test(room.subject ?? '') ? englishWords(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : [];
   // Now and then one word of a Greek sentence comes in English («του βάρους parallel στο επίπεδο»).
-  if (slips.length && (terms || slips.length < 6)) {
+  const wrongFacts = (blocks: unknown): string[] => (terms ? glossaSlips((Array.isArray(blocks) ? blocks : []).map((b) => String((b as { content?: unknown } | null)?.content ?? '')).join('\n')) : []), facts = wrongFacts(ai.raw.blocks);
+  if (terms && (slips.length || facts.length)) {
+    const again = await ask([slips.length ? `Every word in Greek. In your last answer these were English: ${slips.join(', ')}.` : '', facts.length ? `In your last answer this was wrong: ${facts.join('; ')}.` : ''].filter(Boolean).join('\n')).catch(() => null);
+    if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && english(again.raw.blocks).length + 3 * wrongFacts(again.raw.blocks).length < slips.length + 3 * facts.length) ai = again;
+  } else if (slips.length && slips.length < 6) {
     const again = await ask(`Every word in Greek. In your last answer these were English: ${slips.join(', ')}.`, task && until - Date.now() > 15_000).catch(() => null);
     if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && english(again.raw.blocks).length < slips.length) ai = again;
   }
@@ -334,17 +346,23 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       formula(greek ? toGreekNotation(latex) : latex);
       continue;
     }
+    const parts = terms && b.type !== 'heading' ? programsIn(content) : [];
+    if (parts.some((p) => p.code)) {
+      for (const p of parts) blocks.push(p.code ? { type: 'text', content: p.s, code: 'glossa' } : { type: 'text', content: wholeSentences(finalSigmas(plainSubscripts(richTextToUnicode(p.s))), 700) });
+      continue;
+    }
     keepSentences(noteSentence(content), written).forEach((part, i) => {
       if (part.math) return formula(greek ? toGreekNotation(part.s) : part.s);
       // Text on the board is plain: formulas inside a sentence are written with real symbols.
       // Without the arrow over a vector: many fonts draw it as a box, and the formula beside it shows it.
-      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '').slice(0, task ? 900 : 420);
+      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '');
       const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';
-      blocks.push({ type, content: b.type === 'example' ? words : words.replace(/^[•\-–]\s+/, '') });
+      blocks.push({ type, content: b.type === 'example' ? wholeSentences(words, 900) : wholeSentences(words, task ? 900 : 420).replace(/^[•\-–]\s+/, '') });
     });
   }
   if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
-  const title = finalSigmas(richTextToUnicode((typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic)).slice(0, 90);
+  const named = (typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic;
+  const title = finalSigmas(richTextToUnicode(terms ? withoutEnglishTwin(named) : named)).slice(0, 90);
   if (task) {
     const many = (step.questionCount ?? 1) > 1, solved = step.length === 'solved';
     const name = greek ? (many ? (solved ? 'Λυμένες ασκήσεις' : 'Ασκήσεις') : solved ? 'Λυμένη άσκηση' : 'Άσκηση') : many ? (solved ? 'Solved exercises' : 'Exercises') : solved ? 'Solved exercise' : 'Exercise';
