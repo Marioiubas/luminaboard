@@ -3052,10 +3052,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const by = a.near ? onSlide().find((el): el is TextElement => el.id === a.near && el.kind === 'text') : undefined;
           const sizes = (a.size === 'small' ? [22, 20, 18] : a.size === 'large' ? [38, 34, 30, 26, 22] : [32, 30, 28, 26, 24, 22, 20]).filter((px) => !by || px <= Math.max(20, by.fontSize));
           const place = (find: (w: number, h: number) => { x: number; y: number } | null) => { for (const px of sizes) { const s = codeSize(text, px), at = find(s.w + 24, s.h + 12); if (at) return { px, at }; } return null; };
+          // Beside another program there is a clear gap between the two: «τότε Αλγόριθμος» reads as one line.
+          const nextTo = (w: number, h: number) => { const at = lineAt(w + 40, h), b = by && getElementBounds(by); return at && b && at.x >= b.x + b.w ? { x: at.x + 40, y: at.y } : at; };
           // With nothing said about its place it starts at the left: its table of values and what it shows have the other half.
           const free_ = !a.near && !a.position && !labCards.length && !overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
           const open_ = (w: number, h: number) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true), left_ = free_ ? place((w, h) => { const at = open_(w, h); return at && at.x < 200 ? at : null; }) : null;
-          const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null);
+          const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? (by ? place(nextTo) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null);
           const spot = here_ ?? place((w, h) => findOpenSpot([], w, h, { x: 60, y: 84 }, true)) ?? { px: 18, at: { x: 60, y: 60 } };
           const dark = currentPage?.background === 'chalkboard';
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: spot.at.x, y: spot.at.y, text, code: a.code, color: a.color ? voiceColor(a.color) || activeColor : dark ? '#ffffff' : '#0f172a', fontSize: spot.px, fontWeight: 'normal', createdAt: Date.now() };

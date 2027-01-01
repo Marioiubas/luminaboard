@@ -47,6 +47,39 @@ export function tidyGlossa(source: string): string {
   }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+const KIND = '(?:ΑΚΕΡΑΙΕΣ|ΠΡΑΓΜΑΤΙΚΕΣ|ΧΑΡΑΚΤΗΡΕΣ|ΛΟΓΙΚΕΣ|Ακέραιες|Πραγματικές|Χαρακτήρες|Λογικές)';
+/** Small slips of a program written by the AI, put right before it is run: a title over it, a name in two words, declarations on one line. */
+export function mendGlossa(source: string): string {
+  const lines = source.replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const start = lines.findIndex((l) => /^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ)$/.test(wordsOf(l)[0] ?? ''));
+  if (start < 0) return source;
+  const joined = (l: string) => l.replace(/^(\S+)\s+([\p{L}_][\p{L}\p{N}_]*(?:[ -]+[\p{L}\p{N}_]+)+)\s*$/u, (_, word: string, name: string) => `${word} ${name.trim().replace(/[ -]+/g, '_')}`);
+  return lines.slice(start).flatMap((l, i) => {
+    if (i === 0) return [joined(l)];
+    const first = wordsOf(l)[0] ?? '';
+    if (/^(?:ΤΕΛΟΣ|ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ)$/.test(first) && !/[(←]/.test(l)) return [joined(l)];
+    if (first === 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ') return [l.split(/\s/)[0]];
+    if (first === 'ΓΙΑ') return [l.replace(/\s+(?:επανάλαβε|επαναλαβε|ΕΠΑΝΑΛΑΒΕ|ΕΠΑΝΆΛΑΒΕ)\s*$/u, '')];
+    if (first !== 'ΜΕΤΑΒΛΗΤΕΣ' && !new RegExp(`^${KIND}(?![\\p{L}_])`, 'u').test(l)) return [l];
+    return l.replace(/^(ΜΕΤΑΒΛΗΤΕΣ|Μεταβλητές)\s*:?\s*(?=\S)/u, '$1\n').replace(new RegExp(`[;,]?\\s+(?=${KIND}\\s*:)`, 'gu'), '\n')
+      .replace(new RegExp(`^(${KIND})\\s*:?\\s*(?=[\\p{L}_])`, 'gmu'), '$1: ').replace(/\[\s*1\s*\.\.\.?\s*(\d+)\s*\]/g, '[$1]').split('\n');
+  }).join('\n');
+}
+
+/** «μέγιστος ← 0» and then «Αν χ > μέγιστος»: wrong the day every value is negative. The name, or null. */
+export function startsFromZero(source: string): string | null {
+  const lines = source.split('\n').map((l) => l.replace(/!.*$/, '').trim());
+  for (const [i, line] of lines.entries()) {
+    const zero = /^([\p{L}_][\p{L}\p{N}_]*)\s*←\s*0(?:\.0)?$/u.exec(line)?.[1];
+    if (!zero) continue;
+    for (let j = i + 1; j < lines.length - 1; j++) {
+      const m = /^(?:αν|ΑΝ|Αν)\s+(.+?)\s*([<>])=?\s*(.+?)\s+(?:τότε|ΤΟΤΕ|τοτε)$/u.exec(lines[j]), value = m && (m[3] === zero ? m[1] : m[1] === zero ? m[3] : null);
+      if (value && lines[j + 1].replace(/\s/g, '') === `${zero}←${value.replace(/\s/g, '')}`) return zero;
+    }
+  }
+  return null;
+}
+
 /** Python keeps its own spaces: they are its structure. */
 export function tidyPython(source: string): string {
   const lines = source.replace(/\r/g, '').replace(/\t/g, '    ').split('\n').map((l) => l.trimEnd());
@@ -100,7 +133,8 @@ export const loud = (line: string): string =>
 
 /** Text on the board that is a whole program, also when it was typed by hand. */
 export function isProgram(text: string): boolean {
-  const lines = text.trim().split('\n');
+  // A remark may stand over its first line.
+  const lines = text.trim().split('\n').filter((l, i, all) => l.trim() && !(/^\s*(?:!|\/\/)/.test(l) && all.slice(0, i).every((b) => !b.trim() || /^\s*(?:!|\/\/)/.test(b))));
   if (lines.length < 3 || !/^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ)$/.test(wordsOf(lines[0])[0] ?? '')) return false;
   try { parseGlossa(plainForm(text, {}).source); return true; } catch { return false; }
 }

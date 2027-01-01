@@ -1,12 +1,12 @@
-import { isProgram, runProgram, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
-import type { RoomState, TextElement, VoiceAction } from '../../shared/types';
+import { isProgram, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
+import type { DiagramElement, RoomState, TextElement, VoiceAction } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
 import { PROGRAM_PROMPT } from '../prompts/liveLesson';
 import { slideWords } from './boardWriter';
 import { fields, list, text } from './jsonSchema';
 import { organiseStep } from './organiseStep';
 import { runConfiguredJsonAI } from './providerRunner';
-import { commandForm, everyReady, readyProgram, written, type ProgramForm } from './readyPrograms';
+import { commandForm, everyReady, readInArray, readyProgram, written, type ProgramForm } from './readyPrograms';
 import { foldedWithDigits } from './spokenNumbers';
 import { foldGreek } from './voiceRulesEl';
 import { commandInWords, commandOf, exampleOf, valueOfWords } from './programWords';
@@ -215,10 +215,35 @@ function pile(t: string, room: RoomState): VoiceAction | null {
   if (rest && !size && !/^(?:-?\d+(?:\.\d+)?|[a-zα-ω])(?:(?: και)? (?:-?\d+(?:\.\d+)?|[a-zα-ω]))+$/.test(said)) return null;
   const values = size || !rest ? ['5', '8', '3', '12', '7', '10', '4', '9'].slice(0, Number(size?.[1] ?? 4)) : said.replace(/ και /g, ' ').split(' ').map((v) => v.toLocaleUpperCase('el'));
   if (values.length < 2 || values.length > 8 || (size && Number(size[1]) > 8)) return null;
-  const step = organiseStep(m[1] === 'στοιβα'
+  return pileOf(m[1] === 'στοιβα', values, room);
+}
+const NOTHING = '(άδεια)';
+/** Its cells: of a stack the top one first, of a queue the front one first. */
+function pileOf(stack: boolean, values: string[], room: RoomState): VoiceAction | null {
+  const step = organiseStep(stack
     ? { kind: 'organise', layout: 'table', title: 'Στοίβα', columns: ['', 'ώθηση ↓ ↑ απώθηση'], rows: [...values].reverse().map((v, i, all) => `${i ? (i === all.length - 1 ? 'βάση' : ' ') : 'κορυφή →'} | ${v}`) }
     : { kind: 'organise', layout: 'table', title: 'Ουρά', columns: values.map((_, i) => (i ? (i === values.length - 1 ? 'πίσω' : ' ') : 'εμπρός')), rows: [values.join(' | ')] }, room);
   return step.kind === 'organise' ? step : null;
+}
+
+const INTO = /^(?:κανε |βαλε |προσθεσε )?(?:μια |την )?(?:(ωθηση|ωθησε|push)|(εισαγωγη)) (?:(?:του|το|τον|τησ|στο|με το) )?(?:(?:αριθμου?|στοιχειου?|τιμησ?|τιμη) )?(-?\d+(?:\.\d+)?|[a-zα-ω])(?: στην? (?:στοιβα|ουρα))?$/;
+const PUT_IN = /^(?:βαλε|προσθεσε|ριξε|σπρωξε)(?: και)? (?:το |τον |ενα )?(?:αριθμο |στοιχειο )?(-?\d+(?:\.\d+)?|[a-zα-ω]) στην? (?:κορυφη τησ )?(στοιβα|ουρα)$/;
+const OUT_OF = /^(?:κανε |βγαλε )?(?:μια |την |αλλη μια )?(?:(απωθηση|απωθησε|pop)|(εξαγωγη))(?: (?:ενοσ|του) στοιχειου| στοιχειου)?(?: (?:απο|στην?)(?: την?)? (?:στοιβα|ουρα))?$|^βγαλε (?:ενα |το |αλλο ενα )?(?:πρωτο |επομενο |πανω )?(?:στοιχειο )?(?:απο|εξω απο) την? (στοιβα|ουρα)$/;
+/** «Κάνε ώθηση το 9», «κάνε απώθηση», «βγάλε ένα στοιχείο από την ουρά»: on the one drawn on the slide. */
+function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | undefined {
+  const into = INTO.exec(t), put = PUT_IN.exec(t), out = OUT_OF.exec(t);
+  if (!into && !put && !out) return undefined;
+  const queue = into?.[2] || put?.[2] === 'ουρα' || out?.[2] || out?.[3] === 'ουρα' || /ουρα$/.test(t), title = queue ? 'Ουρά' : 'Στοίβα';
+  const all = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((el): el is DiagramElement => el.kind === 'diagram' && el.spec.type === 'table' && el.spec.title === title);
+  const here = all.find((el) => el.id === pointed.touchedId) ?? all[all.length - 1];
+  if (!here || here.spec.type !== 'table') return undefined;
+  const cells = (queue ? here.spec.rows[0] ?? [] : here.spec.rows.map((r) => r[1] ?? '').reverse()).filter((v) => v && v !== NOTHING);
+  const value = (into?.[3] ?? put?.[1])?.toLocaleUpperCase('el');
+  if (value && cells.length >= 8) return { kind: 'answer', reply: queue ? 'Υπερχείλιση: η ουρά είναι γεμάτη.' : 'Υπερχείλιση: η στοίβα είναι γεμάτη.' };
+  if (!value && !cells.length) return { kind: 'answer', reply: queue ? 'Υποχείλιση: η ουρά είναι άδεια.' : 'Υποχείλιση: η στοίβα είναι άδεια.' };
+  const next = value ? [...cells, value] : queue ? cells.slice(1) : cells.slice(0, -1);
+  const step = pileOf(!queue, next.length ? next : [NOTHING], room);
+  return step ? { ...step, elementId: here.id } : undefined;
 }
 
 /** «17 div 5», «πόσο κάνει 17 mod 5», with the division it comes from. */
@@ -248,7 +273,7 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
   const sum = divMod(t);
   if (sum) return sum;
   // The open ΓΛΩΣΣΑ workbench has a program of its own to run.
-  const about = pointed.lab ? undefined : aboutProgram(t, room, pointed, raw);
+  const about = pointed.lab ? undefined : pileMoves(t, room, pointed) ?? aboutProgram(t, room, pointed, raw);
   if (about) return about;
   const informatics = isInformatics(room) || Boolean(programOnSlide(room, pointed));
   const cells = arrayCells(t, room, informatics) ?? pile(t, room) ?? (informatics ? commandInWords(raw, true) ?? valueOfWords(raw) : null);
@@ -275,7 +300,7 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
   if (informatics && /παραδειγμα/.test(what)) {
     const syntax = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e): e is TextElement => e.kind === 'text' && e.code === 'glossa' && !isProgram(e.text)).pop();
     const bare = syntax && /^(?:ενα )?(?:απλο |μικρο )?παραδειγμα(?: απο κατω| διπλα| κατω)?$/.test(what), topic = exampleOf(bare ? `παραδειγμα με ${commandOf(syntax.text)}` : what), example = topic ? readyProgram(topic, form ?? 'algorithm') : null;
-    if (example) return { kind: 'write_on_board', text: example.text, code: example.code, ...(bare ? { near: syntax.id, side: 'beside' as const } : {}) };
+    if (example) return { kind: 'write_on_board', text: example.text, code: example.code, ...(bare ? { near: syntax.id, side: /κατω$/.test(what) ? 'under' as const : 'beside' as const } : {}) };
     if (/ (?:με|για) (?:τη |την |το )?(?:χρηση |εντολη |δομη )?(?:τησ )?(?:μεχρισ|επιλεξε|διαδικασι|συναρτησ|στοιβα|ουρα|πινακ|εμφωλευμεν)| (?:διαδικασιασ|συναρτησησ)$/.test(what)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form ?? 'algorithm' };
   }
   const shape = commandForm(what, form ?? 'algorithm', informatics);
@@ -295,7 +320,7 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
   if (here && /^(?:καν|βαλ)/.test(t) && !form && !/^(?:που|για|του|τησ|των|ωστε)(?: |$)/.test(rest)) return null;
   // «… με Όσο αντί για Για», and none here to change: written by hand, perhaps.
   if (LOOP.test(t)) return null;
-  const ready = readyProgram(topicOf(rest), theForm);
+  const ready = readInArray(rest.replace(LANG, '').replace(/\s+/g, ' ').trim(), theForm) ?? readyProgram(topicOf(rest), theForm);
   if (ready) return { kind: 'write_on_board', text: ready.text, code: ready.code };
   // «Γράψε τον ίδιο αλγόριθμο σε Python»: one of ours is known in that form too.
   if (here && !rest.replace(LANG, '').trim() && form) return inForm(here, form, raw);
@@ -336,7 +361,11 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
     fast: true,
     timeoutMs: 14000,
   });
-  const read = (ai: Awaited<ReturnType<typeof ask>>): string => tidyProgram((Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 2400), lang);
+  const read = (ai: Awaited<ReturnType<typeof ask>>): string => {
+    const lines = (Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 2400);
+    return tidyProgram(lang === 'glossa' ? mendGlossa(tidyProgram(lines, lang)) : lines, lang);
+  };
+  const began = Date.now();
   const ai = await ask();
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   let code = read(ai);
@@ -345,9 +374,17 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   if (lang === 'glossa') {
     const fault = (c: string) => { const r = runProgram(c); return !r ? 'It has no «Αλγόριθμος» or «ΠΡΟΓΡΑΜΜΑ» line.' : r.result.error ? `Line ${r.lineOf[r.result.error.line - 1] ?? r.result.error.line}: ${r.result.error.message}` : ''; };
     let wrong = fault(code);
-    if (wrong) {
+    // Written again with what went wrong, while the class can still wait for it.
+    for (let tries = 0; wrong && tries < 2 && (tries === 0 || Date.now() - began < 7000); tries++) {
+      console.warn(`[program] does not run (${form}): ${wrong}`);
       const again = read(await ask(`Your last answer does not run:\n${code}\n${wrong}\nWrite the whole program again, correct.`).catch(() => null)), still = again ? fault(again) : wrong;
       if (again && (!still || isProgram(again))) { code = again; wrong = still; }
+    }
+    const zero = wrong ? null : startsFromZero(code);
+    if (zero) {
+      const again = read(await ask(`Your last answer:\n${code}\n«${zero} ← 0» is wrong when every value is negative. Read the first value before the loop, start «${zero}» from it, and write the whole program again.`).catch(() => null));
+      if (again && !fault(again) && !startsFromZero(again)) code = again;
+      else doubt = el ? `Ελέγξτε το: η μεταβλητή «${zero}» ξεκινά από το 0, λάθος αν όλες οι τιμές είναι αρνητικές` : `Check it: “${zero}” starts from 0, wrong when every value is negative`;
     }
     if (wrong && !isProgram(code)) return { kind: 'none', reply: 'I couldn’t write a program that runs. Say it in other words.' };
     // It reads well, and stopped with the values we tried: the teacher is told, the class sees the program.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoomState, VoiceAction } from '../shared/types';
-import { isProgram, labForm, piecesOf, runProgram, tidyProgram, valueTable, withLoop } from '../shared/lab/program';
+import { isProgram, labForm, mendGlossa, piecesOf, runProgram, startsFromZero, tidyProgram, valueTable, withLoop } from '../shared/lab/program';
 import { runGlossa } from '../shared/lab/glossa';
 import { commandForm, everyReady, readyProgram, written } from '../server/ai/readyPrograms';
 import { solvedByProgram, writeProgram } from '../server/ai/programs';
@@ -101,6 +101,50 @@ test('a command said in words is written as a program writes it, and an expressi
   assert.match(say('γράψε ένα παράδειγμα από κάτω', syntax)?.text ?? '', /Για i από 1 μέχρι 10/);
 });
 
+test('ten numbers read into an array, in every form', () => {
+  const ask = (rest: string) => say(`γράψε ένα πρόγραμμα σε ΓΛΩΣΣΑ που διαβάζει δέκα αριθμούς σε έναν πίνακα και ${rest}`);
+  for (const [rest, wanted] of [['βρίσκει τον μεγαλύτερο', /^15/], ['βρίσκει τον μικρότερο', /^2/], ['υπολογίζει το άθροισμά τους', /^66/], ['υπολογίζει τον μέσο όρο τους', /^6\.6/], ['τους ταξινομεί σε αύξουσα σειρά', /^2,3,4/]] as const) {
+    const step = ask(rest), run = runProgram(step?.text ?? '', { numbers: ['5', '8', '3', '12', '7', '10', '4', '9', '6', '2'] });
+    assert.ok(run && !run.result.error, `${rest}: ${run?.result.error?.message}\n${step?.text}`);
+    assert.match(step!.text!, /Α\[10\]/);
+    assert.match(run.result.output.join(','), rest.includes('μεγαλύτερο') ? /^12/ : wanted, rest);
+  }
+  assert.equal(ask('εμφανίζει πόσοι είναι άρτιοι')?.kind, 'write_program');
+});
+
+test('small slips of a written program are put right, and a greatest value that starts from 0 is noticed', () => {
+  const slips = 'Λύση:\nΠΡΟΓΡΑΜΜΑ Μέγιστος Πίνακα\nΜΕΤΑΒΛΗΤΕΣ ΑΚΕΡΑΙΕΣ i ΠΡΑΓΜΑΤΙΚΕΣ: Α[1..3], μέγιστος\nΑΡΧΗ\nΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 3 ΕΠΑΝΑΛΑΒΕ\nΔΙΑΒΑΣΕ Α[i]\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\nμέγιστος ← Α[1]\nΓΡΑΨΕ μέγιστος\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ Μέγιστος';
+  const mended = tidyProgram(mendGlossa(slips), 'glossa');
+  assert.ok(isProgram(mended), mended);
+  assert.equal(runProgram(mended)?.result.error, undefined, mended);
+  assert.ok(isProgram(`! Το άθροισμα\n${SUM}`));
+  assert.equal(startsFromZero('Αλγόριθμος Α\nμέγιστος ← 0\nΔιάβασε θ\nΌσο θ <> 0 επανάλαβε\nΑν θ > μέγιστος τότε\nμέγιστος ← θ\nΤέλος_αν\nΔιάβασε θ\nΤέλος_επανάληψης\nΤέλος Α'), 'μέγιστος');
+  assert.equal(startsFromZero(SUM), null);
+  for (const p of everyReady()) assert.equal(startsFromZero(written(p, 'algorithm').text), null, p.name);
+});
+
+test('push and pop change the stack and the queue drawn on the slide', () => {
+  const r = room();
+  const draw = (said: string) => { const step = say(said, r); assert.ok(step?.diagram, `${said}: ${step?.kind} ${step?.reply ?? ''}`); return step; };
+  const show = (step: VoiceAction) => { r.pages[0].elements = [{ id: 'd1', kind: 'diagram', x: 0, y: 0, spec: step.diagram!.spec, layout: step.diagram!.layout } as never]; };
+  const cells = (step: VoiceAction) => (step.diagram!.spec as { rows: string[][] }).rows;
+  show(draw('σχεδίασε μια στοίβα με τα στοιχεία 5, 7, 2'));
+  let step = draw('κάνε ώθηση το 9');
+  assert.deepEqual([step.elementId, cells(step).map((x) => x[1])], ['d1', ['9', '2', '7', '5']]);
+  show(step);
+  step = draw('κάνε απώθηση');
+  assert.deepEqual(cells(step).map((x) => x[1]), ['2', '7', '5']);
+  show(step);
+  for (let i = 0; i < 3; i++) show(draw('κάνε απώθηση'));
+  assert.match(say('κάνε απώθηση', r)?.reply ?? '', /^Υποχείλιση/);
+  assert.deepEqual(cells(draw('βάλε το 4 στη στοίβα')).map((x) => x[1]), ['4']);
+  show(draw('σχεδίασε μια ουρά με τα στοιχεία 5, 7, 2'));
+  step = draw('κάνε εξαγωγή');
+  assert.deepEqual(cells(step), [['7', '2']]);
+  show(step);
+  assert.deepEqual(cells(draw('κάνε εισαγωγή το 9')), [['7', '2', '9']]);
+});
+
 test('headings and everyday words stay words', () => {
   for (const said of ['γράψε Ταξινόμηση φυσαλίδας', 'γράψε Δομή Επανάληψης', 'γράψε Αλγόριθμοι', 'γράψε στοίβα', 'γράψε αν', 'γράψε Πρόγραμμα εκδρομής', 'γράψε τη λέξη αλγόριθμος']) {
     const a = say(said);
@@ -123,6 +167,20 @@ test('a program written by the AI is run, and written again when it stops', asyn
     assert.equal(out.text, 'Αλγόριθμος Δοκιμή\n   Διάβασε χ\n   Αν χ > 0 τότε\n      Εμφάνισε χ\n   Τέλος_αν\nΤέλος Δοκιμή');
     assert.equal(out.teacherNote, undefined);
   } finally { setJsonAIForTests(null); }
+});
+
+test('a greatest value that starts from 0 is written again', async () => {
+  const of = (start: string[]) => ['Αλγόριθμος Θερμοκρασία', ...start, 'Όσο θ <> 0 επανάλαβε', 'Αν θ > μ τότε', 'μ ← θ', 'Τέλος_αν', 'Διάβασε θ', 'Τέλος_επανάληψης', 'Εμφάνισε μ', 'Τέλος Θερμοκρασία'];
+  const zero = of(['μ ← 0', 'Διάβασε θ']), first = of(['Διάβασε θ', 'μ ← θ']);
+  for (const [replies, note] of [[[zero, first], /^$/], [[zero, zero], /«μ» ξεκινά από το 0/]] as const) {
+    let n = 0;
+    setJsonAIForTests(async () => ({ raw: { lines: replies[n++], reply: '' } }) as never);
+    try {
+      const out = await writeProgram({ kind: 'write_program', text: 'διαβάζει θερμοκρασίες μέχρι το 0 και εμφανίζει τη μεγαλύτερη' }, room());
+      assert.equal(n, 2);
+      assert.match(out.teacherNote ?? '', note);
+    } finally { setJsonAIForTests(null); }
+  }
 });
 
 test('an exercise of informatics is solved with a program, one of physics is not', () => {
