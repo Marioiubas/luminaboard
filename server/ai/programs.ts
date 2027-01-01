@@ -1,8 +1,8 @@
 import { isProgram, loud, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
-import { evenNames, realInWhole, renamed, rightTypes, vagueNames, variablesOf } from '../../shared/lab/programNames';
+import { evenNames, realInWhole, renamed, rightTypes, usedOnly, vagueNames, variablesOf } from '../../shared/lab/programNames';
 import type { DiagramElement, RoomState, TextElement, VoiceAction } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
-import { NAMES_PROMPT, PROGRAM_PROMPT } from '../prompts/liveLesson';
+import { NAMES_PROMPT, PROGRAM_CHECK_PROMPT, PROGRAM_PROMPT } from '../prompts/liveLesson';
 import { slideWords } from './boardWriter';
 import { askedInEnglish, asksClearNames, renameSaid, showsMessage, usualOrder } from './programAsked';
 import { fields, list, text } from './jsonSchema';
@@ -140,7 +140,9 @@ function aboutProgram(t: string, room: RoomState, pointed: Pointed, raw: string)
     const drawn = code ? flowOf(code, lang) : null;
     return drawn ? { kind: 'draw_diagram', text: raw.trim().slice(0, 300), ...drawn, ...(its && here ? { near: here.id, side: 'beside' as const } : {}) } : undefined;
   }
-  const kind = TABLE.test(t) ? 'table' : RUN.test(t) ? 'run' : OUTPUT.test(t) ? 'output' : TURNS.test(t) ? 'turns' : MISTAKE.test(t) ? 'mistake' : null;
+  // «Δείξε τι εμφανίζει»: on the board, beside it.
+  const shows = /^(?:δειξ(?:ε|εισ)|γραψ(?:ε|εισ)|βαλε|σημειωσε)(?: (?:μου|μασ|τουσ))?(?: (?:διπλα|απο κατω))? (τι (?:θα )?(?:εμφαν|τυπων|τυπωσ|βγαζ|βγαλ|γραφ|γραψ).*)$/.exec(t);
+  const kind = TABLE.test(t) ? 'table' : RUN.test(t) || (here && shows && OUTPUT.test(shows[1])) ? 'run' : OUTPUT.test(t) ? 'output' : TURNS.test(t) ? 'turns' : MISTAKE.test(t) ? 'mistake' : null;
   if (!kind) return undefined;
   if (!here) return kind === 'mistake' || /γραψ/.test(t) ? undefined : NO_PROGRAM;
   // Python is not run here: the AI reads it.
@@ -212,7 +214,7 @@ const DEFINED: Array<[RegExp, string]> = [
   [/^στοιβα(?:σ)?$/, 'Στοίβα: μια δομή όπου βγαίνει πρώτο το στοιχείο που μπήκε τελευταίο (LIFO). Ώθηση και απώθηση γίνονται στην κορυφή.'],
   [/^ουρα(?:σ)?$/, 'Ουρά: μια δομή όπου βγαίνει πρώτο το στοιχείο που μπήκε πρώτο (FIFO). Εισαγωγή στο πίσω άκρο, εξαγωγή από το μπροστινό.'],
   [/^υποπρογραμμα(?:τοσ)?$/, 'Υποπρόγραμμα: ένα τμήμα προγράμματος με δικό του όνομα, που κάνει μία συγκεκριμένη εργασία και καλείται όσες φορές χρειάζεται.'],
-  [/^(?:απλα |διπλα )?(?:συνδεδεμενη(?:σ)? )?λιστα(?:σ)?$/, 'Συνδεδεμένη λίστα: μια δυναμική δομή από κόμβους. Κάθε κόμβος έχει τα δεδομένα του και έναν δείκτη που δείχνει στον επόμενο.'],
+  [/^(?:απλα )?(?:συνδεδεμενη(?:σ)? )?λιστα(?:σ)?$/, 'Συνδεδεμένη λίστα: μια δυναμική δομή από κόμβους. Κάθε κόμβος έχει τα δεδομένα του και έναν δείκτη που δείχνει στον επόμενο.'],
   [/^(?:απλα )?κομβο(?:σ|υ)$/, 'Κόμβος: ένα στοιχείο της δομής. Έχει τα δεδομένα του και έναν ή περισσότερους δείκτες προς άλλους κόμβους.'],
   [/^δεν[δτ]ρο(?:υ)?$/, 'Δένδρο: μια δομή από κόμβους και ακμές, με έναν αρχικό κόμβο, τη ρίζα. Από τη ρίζα υπάρχει ένας μόνο δρόμος προς κάθε άλλον κόμβο.'],
   [/^δυαδικο(?:υ)? δεν[δτ]ρο(?:υ)?$/, 'Δυαδικό δένδρο: ένα δένδρο όπου κάθε κόμβος έχει το πολύ δύο παιδιά, το αριστερό και το δεξί.'],
@@ -512,6 +514,18 @@ export async function clearNames(code: string, unclear: string[], problem: strin
   return out;
 }
 
+/** What a program that runs gets wrong, in a sentence. Empty: nothing, or nobody could tell in time. */
+async function secondLook(code: string, problem: string, slide: string, el: boolean, timeoutMs: number): Promise<string> {
+  const run = runProgram(code), some = (list: string[], sep: string) => `${list.slice(0, 80).join(sep)}${list.length > 80 ? ' …' : ''}`;
+  const ai = await runConfiguredJsonAI({
+    memory: false, systemPrompt: PROGRAM_CHECK_PROMPT, schema: fields({ wrong: text() }),
+    userPrompt: [`Class language: ${el ? 'Greek' : 'English'}`, `The problem: ${problem}`, slide ? `On the slide:\n${slide.slice(0, 1500)}` : '', `The program:\n${code}`, `Typed in, in order: ${some(run?.input ?? [], ', ') || 'nothing'}`, `It showed:\n${some(run?.result.output ?? [], '\n') || 'nothing'}`, 'Does it give the right answer?'].filter(Boolean).join('\n\n'),
+    maxTokens: 500, brief: true, timeoutMs,
+  }).catch(() => null);
+  const said = typeof ai?.raw?.wrong === 'string' ? ai.raw.wrong.replace(/\s+/g, ' ').trim() : '';
+  return said.length > 12 ? said.slice(0, 400) : '';
+}
+
 /** write_program: the program itself, with nothing around it. ΓΛΩΣΣΑ and the free algorithms are run first; one that does not run is written again. */
 export async function writeProgram(step: VoiceAction, room: RoomState): Promise<VoiceAction> {
   const asked = (step.text ?? '').trim().slice(0, 700);
@@ -526,7 +540,9 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
     const unclear = vagueNames(old.text, ''), named = await clearNames(old.text, unclear.length ? unclear : variablesOf(old.text), slideWords(room));
     return named && named !== old.text ? { kind: 'write_on_board', text: named, code: 'glossa', elementId: old.id } : { kind: 'none', reply: el ? 'Τα ονόματα λένε ήδη τι κρατά η κάθε μεταβλητή.' : 'The names already say what each variable holds.' };
   }
-  const ask = (more = '') => runConfiguredJsonAI({
+  const began = Date.now(), spent = () => Date.now() - began;
+  // The class waits up to 28 seconds (VOICE_SLOW_EXTRA_MS). It thinks first; when that takes too long, it writes at once.
+  const ask = (more = '', atOnce = false) => runConfiguredJsonAI({
     memory: false,
     systemPrompt: PROGRAM_PROMPT,
     schema: fields({ lines: list(text()), reply: text() }),
@@ -540,18 +556,17 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
       more,
     ].filter(Boolean).join('\n\n'),
     maxTokens: 2400,
-    fast: true,
-    timeoutMs: 14000,
+    ...(atOnce ? { fast: true } : { brief: true }),
+    timeoutMs: Math.max(3000, Math.min(atOnce ? 9000 : 15000, 25500 - spent())),
   });
   const read = (ai: Awaited<ReturnType<typeof ask>>): string => {
     const lines = (Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 3600);
     if (lang !== 'glossa') return tidyProgram(lines, lang);
-    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = old ? typedRight : evenNames(typedRight);
+    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = old ? typedRight : evenNames(usedOnly(typedRight));
     // ΓΛΩΣΣΑ has its words in capitals, all of them.
     return form === 'program' ? code.split('\n').map(loud).join('\n') : code;
   };
-  const began = Date.now();
-  const ai = await ask();
+  const ai = await ask().catch((err) => { if (spent() < 14000) throw err; return ask('', true); });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
   let code = read(ai);
   if (!code) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'I couldn’t tell what the program should do.' };
@@ -561,7 +576,7 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
     const fault = (c: string) => { const r = runProgram(c); return !r ? 'It has no «Αλγόριθμος» or «ΠΡΟΓΡΑΜΜΑ» line.' : r.result.error ? `Line ${r.lineOf[r.result.error.line - 1] ?? r.result.error.line}: ${r.result.error.message}` : typed(c); };
     let wrong = fault(code);
     // Written again with what went wrong, while the class can still wait for it.
-    for (let tries = 0; wrong && tries < 2 && (tries === 0 || Date.now() - began < 7000); tries++) {
+    for (let tries = 0; wrong && tries < 2 && (tries === 0 || spent() < 10000); tries++) {
       console.warn(`[program] does not run (${form}): ${wrong}`);
       const again = read(await ask(`Your last answer does not run:\n${code}\n${wrong}\nWrite the whole program again, correct.`).catch(() => null)), still = again ? fault(again) : wrong;
       if (again && (!still || isProgram(again))) { code = again; wrong = still; }
@@ -572,9 +587,19 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
       if (again && !fault(again) && !startsFromZero(again)) code = again;
       else doubt = el ? `Ελέγξτε το: η μεταβλητή «${zero}» ξεκινά από το 0, λάθος αν όλες οι τιμές είναι αρνητικές` : `Check it: “${zero}” starts from 0, wrong when every value is negative`;
     }
+    // It runs: does it give the right answer? One with nothing to decide or repeat has little to get wrong.
+    if (!wrong && !doubt && !old && /(?:^|\n)\s*(?:αν|για|οσο|αρχη_επαναληψησ|επιλεξε)(?: |\n)/.test(foldGreek(code))) {
+      const not = spent() < 20000 ? await secondLook(code, asked, slideWords(room), el, Math.min(9000, 25500 - spent())) : '';
+      if (not) {
+        console.warn(`[program] gives a wrong answer (${form}): ${not}`);
+        const again = spent() < 17000 ? read(await ask(`Your last answer runs, but it is wrong:\n${code}\n${not}\nWrite the whole program again, correct.`).catch(() => null)) : '';
+        if (again && !fault(again)) code = again;
+        else doubt = el ? `Ελέγξτε το: ${not}` : `Check it: ${not}`;
+      }
+    }
     // The teacher's own program keeps its names when something else in it is changed.
     const unclear = vagueNames(code, `${asked}\n${page?.elements.filter((e): e is TextElement => e.kind === 'text' && !e.code && !isProgram(e.text)).map((e) => e.text).join('\n') ?? ''}`).filter((n) => !old || !variablesOf(old.text).includes(n));
-    if (unclear.length && !wrong && Date.now() - began < 9000) code = (await clearNames(code, unclear, asked)) ?? code;
+    if (unclear.length && !wrong && spent() < 19000) code = (await clearNames(code, unclear, asked)) ?? code;
     if (wrong && !isProgram(code)) return { kind: 'none', reply: 'I couldn’t write a program that runs. Say it in other words.' };
     // It reads well, and stopped with the values we tried: the teacher is told, the class sees the program.
     if (wrong) doubt = el ? `Ελέγξτε το: ${wrong.replace(/^Line/, 'γραμμή')}` : `Check it: ${wrong}`;

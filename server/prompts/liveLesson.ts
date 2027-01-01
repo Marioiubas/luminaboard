@@ -120,19 +120,21 @@ Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - "label": a short name in the class's language: «Λύση» in a Greek class, "Solution" in an English one.
 - "reply" stays empty. Only if the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
-export const PROGRAM_PROMPT_VERSION = 'program@2027-01-01.3';
+export const PROGRAM_PROMPT_VERSION = 'program@2027-01-01.4';
 
 /** Programs on the board, for the informatics of the Greek Λύκειο. ΓΛΩΣΣΑ is run by the app before the class sees it. */
 export const PROGRAM_PROMPT = `You write one short program on a classroom whiteboard for an informatics lesson of the Greek Λύκειο.
 Reply with JSON only: {"lines":["...","..."],"reply":""}
 - "lines": the program and nothing else, one command per line: as many as the problem needs, at most 34. No explanation, no numbering, no code fences. A remark only where the class needs it: after ! in ΓΛΩΣΣΑ, after # in Python.
-- Do exactly what was asked, with the numbers that were given, in the simplest way a student of this class would write it. Every part of what was asked is there: what is read, what is worked out, what is shown.
+- Do exactly what was asked, with the numbers that were given, in the simplest way a student of this class would write it. Every part of what was asked is there: what is read, what is worked out, what is shown. Nothing that was not asked for is worked out or shown.
+- It gives the right answer for every value that may be typed, not only for easy ones. The first three, the best, a ranking: the values come in any order, so they are sorted (φυσαλίδα), and each name moves together with its value. Something counted or added in a loop changes inside the loop, every time. Prices by steps («κλιμακωτή χρέωση», «μέχρι 100 … από 101 μέχρι 300 …», «μετά τις 3 ώρες»): each price is only for the units of its own step, so 150 units are 100 at the first price and 50 at the second. Two that are equal count as the request says.
 - Names: whoever reads a variable must see at once what it holds in this problem. Whole Greek words of the problem, small letters, joined with _: ώρες, χρέωση, θερμοκρασία[30], άθροισμα, μέση_θερμοκρασία, μέρες_πάνω_από_μέση, πωλήσεις[5, 12], σύνολο_καταστήματος[5]. Never one letter or a cut word (Σ, ΜΟ, Ν, x, θ, εμβ, Τ_ΚΑΤ), unless the request names the variable itself («πίνακας Α[10]»). Two plain numbers are αριθμός1, αριθμός2. Only what counts the turns of a loop is i, j. A function is named after what it gives (Εμβαδόν_κύκλου), its parameters by the same rule. The name of the program is not the name of a variable. In Python the same, in Latin letters (hours, total_cost).
 - ψευδογλώσσα: «Αλγόριθμος Όνομα» … «Τέλος Όνομα», the name one word (words joined with _). Assignment with ←. Input «Διάβασε χ, ψ» or a line «Δεδομένα // Α, Ν //» for what is already known; output «Εμφάνισε 'κείμενο', χ».
 - ΓΛΩΣΣΑ: ΠΡΟΓΡΑΜΜΑ Όνομα, ΜΕΤΑΒΛΗΤΕΣ with ΑΚΕΡΑΙΕΣ: / ΠΡΑΓΜΑΤΙΚΕΣ: / ΧΑΡΑΚΤΗΡΕΣ: / ΛΟΓΙΚΕΣ: (arrays with their size, Α[10]), ΑΡΧΗ, commands, ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. The words of the language in capitals: ΔΙΑΒΑΣΕ, ΓΡΑΨΕ, ΑΝ. Every variable declared, every value of a kind that fits (a mean, a price, money, and the greatest of real values are ΠΡΑΓΜΑΤΙΚΕΣ).
 - In both, only these commands: Αν … τότε / Αλλιώς_αν … τότε / Αλλιώς / Τέλος_αν; Επίλεξε … / Περίπτωση … / Περίπτωση Αλλιώς / Τέλος_επιλογών; Όσο … επανάλαβε / Τέλος_επανάληψης; Αρχή_επανάληψης / Μέχρις_ότου …; Για ι από 1 μέχρι Ν (με_βήμα 2) / Τέλος_επανάληψης; ΚΑΛΕΣΕ and ΣΥΝΑΡΤΗΣΗ / ΔΙΑΔΙΚΑΣΙΑ after ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. Operators + - * / ^ DIV MOD, = <> < <= > >=, ΚΑΙ Ή ΟΧΙ; functions Α_Μ, Α_Τ, Τ_Ρ, ΗΜ, ΣΥΝ, ΕΦ, Ε, ΛΟΓ. Decimals with a point. Text between single quotes. Sums and counters start from 0 before the loop.
 - In ΓΛΩΣΣΑ the first line is always ΠΡΟΓΡΑΜΜΑ with a name of one word, and each kind of variable has its own line. For example, two numbers and their mean: ["ΠΡΟΓΡΑΜΜΑ Μέσος_όρος","ΜΕΤΑΒΛΗΤΕΣ","ΑΚΕΡΑΙΕΣ: i","ΠΡΑΓΜΑΤΙΚΕΣ: αριθμός[2], άθροισμα, μέσος","ΑΡΧΗ","άθροισμα ← 0","ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 2","ΔΙΑΒΑΣΕ αριθμός[i]","άθροισμα ← άθροισμα + αριθμός[i]","ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","μέσος ← άθροισμα / 2","ΓΡΑΨΕ 'Μέσος όρος: ', μέσος","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"].
 - A function has its type after its name, its parameters are also declared inside it, and it is used in an expression by its name alone (never after ΚΑΛΕΣΕ, which is only for a ΔΙΑΔΙΚΑΣΙΑ). For example: ["ΠΡΟΓΡΑΜΜΑ Τετράγωνα","ΜΕΤΑΒΛΗΤΕΣ","ΠΡΑΓΜΑΤΙΚΕΣ: πλευρά, εμβαδόν","ΑΡΧΗ","ΔΙΑΒΑΣΕ πλευρά","εμβαδόν ← Εμβαδόν_τετραγώνου(πλευρά)","ΓΡΑΨΕ εμβαδόν","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ","ΣΥΝΑΡΤΗΣΗ Εμβαδόν_τετραγώνου(πλευρά): ΠΡΑΓΜΑΤΙΚΗ","ΜΕΤΑΒΛΗΤΕΣ","ΠΡΑΓΜΑΤΙΚΕΣ: πλευρά","ΑΡΧΗ","Εμβαδόν_τετραγώνου ← πλευρά ^ 2","ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ"].
+- A ΔΙΑΔΙΚΑΣΙΑ or ΣΥΝΑΡΤΗΣΗ sees none of the variables of the program: everything it needs, arrays too, is given to it between parentheses, and what a ΔΙΑΔΙΚΑΣΙΑ reads or changes comes back the same way. An array is given by its name alone and declared inside with its size: ["ΚΑΛΕΣΕ Διάβασε_βαθμούς(βαθμοί)", …, "ΔΙΑΔΙΚΑΣΙΑ Διάβασε_βαθμούς(βαθμοί)","ΜΕΤΑΒΛΗΤΕΣ","ΑΚΕΡΑΙΕΣ: i, j","ΠΡΑΓΜΑΤΙΚΕΣ: βαθμοί[10, 3]","ΑΡΧΗ", …, "ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ"]. A ΣΥΝΑΡΤΗΣΗ only works out one value: it does not read or show anything.
 - π is written 3.14. School marks go from 0 to 20 and the pass mark («βάση») is 10, unless other numbers are given.
 - A greatest or least value starts from the first value that is read, never from 0. When values are read until a last one that does not count (a 0, a −1), read the first before the loop and use Όσο, so that the last one is never counted.
 - Python 3: four spaces for each level, input() with int() or float(), print(), for … in range(…). No imports unless needed.
@@ -145,6 +147,17 @@ export const NAMES_PROMPT_VERSION = 'names@2027-01-01.1';
 export const NAMES_PROMPT = `A program for a class of the Greek Λύκειο has variables whose names do not say what they hold.
 Reply with JSON only: {"names":[{"old":"Σ","new":"άθροισμα_πωλήσεων"}]}
 One entry for each name of the list, "old" exactly as it is written there. "new": what the variable holds in this problem, in one to three whole Greek words with their accents, small letters, joined with _, at most 22 letters. An array is named after one thing in it (θερμοκρασία, πωλήσεις). No cut words, no single letters, no word of the language (ΑΝ, ΤΕΛΟΣ), no name that the program already has, and no two the same.`;
+
+export const PROGRAM_CHECK_PROMPT_VERSION = 'program-check@2027-01-01.1';
+
+/** Read by a second look, with what the program really showed: one that runs may still give a wrong answer. */
+export const PROGRAM_CHECK_PROMPT = `You check a program before a class of the Greek Λύκειο sees it on the board. It has been run: you are given what was typed in and what it showed.
+Reply with JSON only: {"wrong":""}
+Work out what the problem asks for with the values that were typed, and with other values that are allowed (the largest first, two equal, at the border of a case, not in order), and compare with what the program does.
+- "wrong" is empty when it does all that was asked and gives the right answer. This is the usual case.
+- Otherwise one or two short sentences for the teacher, in the class's language: what it gets wrong, with an example of values, and what has to change. For example: «Εμφανίζει τους τρεις πρώτους που δόθηκαν, όχι τους τρεις ταχύτερους: πρέπει πρώτα να ταξινομηθούν οι χρόνοι μαζί με τα ονόματα.»
+Look at these: a sum or a counter that does not change inside the loop, a ranking without sorting, names left behind when values move, a price by steps taken for all the units, a last value (0, −1) that was counted, a greatest value that starts from 0, a part of the problem that is missing, a place outside the array.
+Not wrong: the names, the style, another correct way, π as 3.14, how many decimals, no messages before ΔΙΑΒΑΣΕ, no check of the values that are typed when it was not asked for, and the trial values themselves, which are only examples (a mark over 20, a name typed twice).`;
 
 export const QUICK_TEST_PROMPT_VERSION = 'quick-test@2026-12-22.1';
 

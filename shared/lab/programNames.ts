@@ -87,6 +87,30 @@ export function evenNames(source: string): string {
   return names.length ? renamed(source, names) ?? source : source;
 }
 
+/** Without the variables that are declared and never used. A parameter is used: it stands in the first line of its part. */
+export function usedOnly(source: string): string {
+  if (!parsed(source)) return source;
+  const first = (l: string) => foldWord(/^\s*([\p{L}_]+)/u.exec(l)?.[1] ?? ''), lines = source.split('\n');
+  const part: number[] = [];
+  let n = 0;
+  for (const l of lines) { if (/^(?:ΠΡΟΓΡΑΜΜΑ|ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ)$/.test(first(l))) n++; part.push(n); }
+  const kinds = /^(?:ΑΚΕΡΑΙΕΣ|ΠΡΑΓΜΑΤΙΚΕΣ|ΧΑΡΑΚΤΗΡΕΣ|ΛΟΓΙΚΕΣ)$/;
+  const used = (at: number): Set<string> => {
+    const names = new Set<string>();
+    lines.forEach((l, i) => { if (part[i] === at && !kinds.test(first(l))) inNames(l, (w) => { names.add(foldWord(w)); return w; }); });
+    return names;
+  };
+  const out = lines.flatMap((l, i) => {
+    const [, head, rest] = (kinds.test(first(l)) && /^(\s*\p{L}+\s*:\s*)(.*)$/u.exec(l)) || [];
+    if (!head) return [l];
+    const here = used(part[i]), items = rest.match(/[\p{L}_][\p{L}\p{N}_]*(?:\s*\[[^\]]*\])?/gu) ?? [], kept = items.filter((x) => here.has(foldWord(x.replace(/\s*\[.*$/, ''))));
+    return kept.length === items.length ? [l] : kept.length ? [`${head}${kept.join(', ')}`] : [];
+  })
+    // None left: no heading with nothing under it.
+    .filter((l, i, all) => first(l) !== 'ΜΕΤΑΒΛΗΤΕΣ' || kinds.test(first(all[i + 1] ?? ''))).join('\n');
+  return parsed(out) ? out : source;
+}
+
 /* ---------- Types ---------- */
 
 const WHOLE = new Set(['Α_Μ']);

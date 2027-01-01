@@ -157,6 +157,9 @@ language in colour, never broken into other lines.
   with arrays" gives one without its solution; "write the solution under it" gives the one tested in the ΓΛΩΣΣΑ workbench.
 - **Written by the AI** (`write_program`): anything else. ψευδογλώσσα and ΓΛΩΣΣΑ are run by the app before the class sees them;
   a program that stops is written once more with its error. If it still stops, the teacher alone is told to check it.
+  One with a choice or a loop is read a second time, next to what it was given and what it showed; when its answer is not the
+  right one it is written again, or the teacher alone is told what to check. This second look is an AI too and can miss a mistake.
+  Variables that are declared and never used are taken out.
 - **Its names say what they hold** (`shared/lab/programNames.ts`): one letter, a cut word or capitals (`θ`, `εμβ`, `Τ_ΚΑΤ`) are found
   by the app, the AI is asked only for other names, and the app puts them in everywhere, so it stays the program that was run.
   Names that the exercise gives itself are kept. A whole number that is given a real value is declared ΠΡΑΓΜΑΤΙΚΗ.

@@ -3,7 +3,7 @@ import { foldGreek } from './voiceRulesEl';
 import { VERB, clean, leaves, numbersOf } from './exactWords';
 
 /** «Μια συνδεδεμένη λίστα με τους κόμβους 5, 8, 12», "a binary search tree with 50, 30, 70": the values are the ones that were said. */
-const LIST = /^(?:μια |την? |a |the )?(?:(απλα|διπλα|singly|doubly) )?(?:(συνδεδεμενη|linked) )?(?:λιστα|list)(?: (.+))?$/;
+const LIST = /^(?:μια |την? |a |the )?(?:(απλα|απλη|διπλα|διπλη|singly|doubly|double) )?(?:(συνδεδεμενη|linked) )?(?:λιστα|list)(?: (.+))?$/;
 /** Any other binary tree has its nodes where its teacher says, so it is not one of these. */
 const TREE = /^(?:ενα |το |a |the )?(?:δυαδικο δεν[δτ]ρο αναζητησησ|δεν[δτ]ρο (?:δυαδικησ )?αναζητησησ|binary search tree)(?: (.+))?$/;
 const WITH = /(?<!\p{L})(?:με|για|από|απο|with|for|from|of)(?!\p{L})/iu;
@@ -23,7 +23,7 @@ function valuesIn(raw: string): string[] | null {
 export function nodesFrom(raw: string): NodesSpec | null {
   const t = clean(raw).replace(VERB, '').trim(), list = LIST.exec(t), tree = list ? null : TREE.exec(t);
   if (!list && !tree) return null;
-  const kind = list ? 'list' : 'searchtree', rest = (list ? list[3] : tree![1]) ?? '', linked = Boolean(tree || list?.[2] || /κομβ|nodes/.test(rest)), double = /διπλα|doubly/.test(list?.[1] ?? '');
+  const kind = list ? 'list' : 'searchtree', rest = (list ? list[3] : tree![1]) ?? '', linked = Boolean(tree || list?.[2] || /κομβ|nodes/.test(rest)), double = /διπλ|doubl/.test(list?.[1] ?? '');
   const size = /^(?:με|with) (\d+) (?:κομβουσ|στοιχεια|nodes|elements)$/.exec(rest);
   const data = !rest ? (linked ? SAMPLE[kind].slice(0, list ? 3 : 7) : null) : size ? (Number(size[1]) <= SAMPLE[kind].length && linked ? SAMPLE[kind].slice(0, Number(size[1])) : null) : valuesIn(raw);
   // «Μια λίστα με ψωμί και γάλα» is a list of words; of numbers, it is the structure.

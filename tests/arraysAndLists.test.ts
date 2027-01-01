@@ -10,6 +10,8 @@ import { GLOSSA_TASKS } from '../shared/lab/glossaTasks';
 import { programsIn, runProgram } from '../shared/lab/program';
 import { glossaKey, judgeCases } from '../server/lab/glossaJudge';
 import { everyExercise, exerciseIds } from '../server/ai/arraysAndLists';
+import { nodesFrom } from '../server/ai/exactNodes';
+import { organiseStep } from '../server/ai/organiseStep';
 import { binarySteps, bubblePasses } from '../server/ai/arraySteps';
 import { everyArray, everyArrayRead } from '../server/ai/readyArrays';
 import { written } from '../server/ai/readyPrograms';
@@ -192,4 +194,28 @@ test('a list of steps has no word alone on a line when a little more room ends i
   const steps = 'Εισαγωγή κόμβου σε λίστα\n1. Δημιουργείται ο νέος κόμβος με τα δεδομένα του\n2. Ο δείκτης του νέου κόμβου δείχνει στον επόμενο\n3. Ο δείκτης του προηγούμενου δείχνει στον νέο';
   assert.equal(writtenSize(steps, undefined).lines.length, 4);
   assert.ok(Math.max(...writtenSize('Μια μεγάλη πρόταση που συνεχίζεται και δεν χωράει σε μία γραμμή του πίνακα.', undefined).lines.map((l) => l.length)) <= 46);
+});
+
+test('two places swap what they hold, however it is said; what did not change is not called changed', () => {
+  const r = room([drawn(ARRAY)]);
+  for (const t of ['άλλαξε τη θέση 1 με τη θέση 4', 'ανακάτεψε τη θέση 1 με τη θέση 4', 'άλλαξε τις θέσεις 1 και 4', 'αντάλλαξε τη θέση 1 με τη θέση 4', 'άλλαξε τα στοιχεία των θέσεων 1 και 4']) assert.deepEqual((say(t, r)?.diagram?.spec as TableSpec | undefined)?.rows, [['9', '7', '12', '3', '1']], t);
+  assert.match(say('άλλαξε τη θέση 1 με τη θέση 9', r)?.reply ?? '', /από 1 έως 5/);
+  assert.equal(organiseStep({ kind: 'organise', elementId: 'd1', rows: ['3 | 7 | 12 | 9 | 1'] }, r).kind, 'none');
+  assert.equal(organiseStep({ kind: 'organise', elementId: 'd1', rows: ['9 | 7 | 12 | 3 | 1'] }, r).kind, 'organise');
+});
+
+test('«διπλά συνδεδεμένη» is the kind of list, not a place beside something', () => {
+  for (const t of ['σχεδίασε διπλά συνδεδεμένη λίστα με 4, 9, 15', 'σχεδίασε μια διπλά συνδεδεμένη λίστα με 4, 9, 15', 'φτιάξε δίπλα συνδεδεμένη λίστα με 4, 9, 15', 'σχεδίασε μια διπλή λίστα με 4, 9, 15']) for (const r of [room(), room([text('Λίστες')])]) {
+    const a = say(t, r);
+    assert.ok(a?.kind === 'draw_diagram' && nodesFrom(a.text!)?.double && nodesFrom(a.text!)?.data.join() === '4,9,15', `${t} → ${JSON.stringify(a)}`);
+  }
+  assert.ok(!nodesFrom(say('σχεδίασε δίπλα μια λίστα με 4, 9, 15')!.text!)?.double);
+  assert.match(say('γράψε τι είναι διπλά συνδεδεμένη λίστα')?.text ?? '', /δύο δείκτες/);
+  assert.match(say('γράψε τι είναι συνδεδεμένη λίστα')?.text ?? '', /έναν δείκτη/);
+});
+
+test('«δείξε τι εμφανίζει» runs the program of the slide and writes it beside', () => {
+  const r = room([{ ...text('Αλγόριθμος Α\nx ← 5\nΕμφάνισε x\nΤέλος Α'), code: 'glossa' } as BoardElement]);
+  for (const t of ['δείξε τι εμφανίζει', 'δείξε τι τυπώνει το πρόγραμμα', 'γράψε δίπλα τι εμφανίζει ο αλγόριθμος']) assert.deepEqual([say(t, r)?.text, say(t, r)?.near], ['Έξοδος: 5', 't1'], t);
+  assert.equal(say('τι εμφανίζει', r)?.kind, 'answer');
 });
