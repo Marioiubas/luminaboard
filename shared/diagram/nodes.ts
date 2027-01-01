@@ -10,6 +10,8 @@ export interface NodesSpec {
   data: string[];
   /** Each node of the list also points to the one before it. */
   double?: boolean;
+  /** The values shown in another colour. */
+  mark?: string[];
 }
 export const MOST_NODES = { list: 8, searchtree: 15 } as const;
 const DEEPEST = 7;
@@ -51,7 +53,8 @@ export function sanitizeNodes(o: Record<string, unknown>, title?: string): Nodes
   if (o.kind === 'searchtree') data = data.filter((v, i) => data.findIndex((w) => !order(data)(v, w)) === i);
   if (!data.length || data.length > MOST_NODES[o.kind]) return null;
   if (o.kind === 'searchtree' && inOrder(treeOf(data)).some((n) => n.depth >= DEEPEST)) return null;
-  return { type: 'nodes', ...(title ? { title } : {}), kind: o.kind, data, ...(o.kind === 'list' && o.double === true ? { double: true } : {}) };
+  const kept = data, mark = [...new Set((Array.isArray(o.mark) ? o.mark : []).filter((v): v is string => typeof v === 'string' && kept.includes(v)))];
+  return { type: 'nodes', ...(title ? { title } : {}), kind: o.kind, data, ...(o.kind === 'list' && o.double === true ? { double: true } : {}), ...(mark.length ? { mark } : {}) };
 }
 export const nodesTitle = (s: NodesSpec, lang: Lang): string => (s.kind === 'searchtree' ? (lang === 'el' ? 'Δυαδικό δένδρο αναζήτησης' : 'Binary search tree')
   : s.double ? (lang === 'el' ? 'Διπλά συνδεδεμένη λίστα' : 'Doubly linked list') : lang === 'el' ? 'Απλά συνδεδεμένη λίστα' : 'Singly linked list');
@@ -78,7 +81,7 @@ function list(s: NodesSpec, lang: Lang): DiagramPrim[] {
       if (!i) d.push(line(x + 5, H / 2 - 5, x + DOT - 5, 5 - H / 2, { w: 2.5, c: SLATE }));
       else d.push({ t: 'dot', x: x + DOT / 2, y: 12, r: 4.5, c: SLATE }, line(x + DOT / 2, 12, x - GAP + 3, 12, { w: 3, c: SLATE, arrow: 'end' }));
     }
-    box(x + before, wide, '#dbeafe');
+    box(x + before, wide, s.mark?.includes(value) ? '#fca5a5' : '#dbeafe');
     box(x + before + wide, DOT, '#f1f5f9');
     d.push(say(x + before + wide / 2, 0, value, { size: 25, c: INK, bold: true }));
     if (last) d.push(line(out - DOT / 2 + 5, H / 2 - 5, out + DOT / 2 - 5, 5 - H / 2, { w: 2.5, c: SLATE }));
@@ -96,7 +99,7 @@ function tree(s: NodesSpec, lang: Lang): DiagramPrim[] {
   }
   for (const n of all) {
     const { x, y } = at.get(n)!;
-    d.push({ t: 'ellipse', cx: x, cy: y, rx: r, ry: r, fill: n === root ? '#fde68a' : '#dbeafe', c: n === root ? '#b45309' : BLUE, sw: 2.4, o: 1 }, say(x, y, n.value, { size: 24, c: INK, bold: true }));
+    d.push({ t: 'ellipse', cx: x, cy: y, rx: r, ry: r, fill: s.mark?.includes(n.value) ? '#fca5a5' : n === root ? '#fde68a' : '#dbeafe', c: n === root ? '#b45309' : BLUE, sw: 2.4, o: 1 }, say(x, y, n.value, { size: 24, c: INK, bold: true }));
   }
   const top = at.get(root!)!;
   d.push(say(top.x, top.y - r - 18, lang === 'el' ? 'ρίζα' : 'root', { size: 20, c: '#b45309' }));

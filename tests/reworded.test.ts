@@ -7,7 +7,7 @@ import { similarExercise } from '../server/ai/voiceToolEngines';
 import { getElementBounds } from '../client/src/utils/canvasRenderer';
 import { retextElement } from '../client/src/utils/voiceBoardOps';
 import { madeToFit, pushedDown } from '../client/src/utils/boardTools';
-import { underSpot, underWays } from '../client/src/utils/voiceBoard';
+import { underSpot, underWays, writtenSize } from '../client/src/utils/voiceBoard';
 import { interpretVoiceCommand, onePointExplained, wordsAsText } from '../server/ai/voiceCommandEngine';
 import { describeElement } from '../server/ai/voiceContext';
 import { arrangeLines } from '../shared/textLines';
@@ -103,7 +103,8 @@ test('many lines under a heading at the left stay under it, clear of the live pa
   const law = textAt('law', 376, 84, "Newton's First Law (Law of Inertia): An object\nat rest stays at rest, and an object in motion\nstays in motion with the same velocity, unless\nacted upon by a net external force.");
   const text = ['Common mistakes:', 'Mistake 1: Thinking a force is needed to keep an object moving at constant velocity. Moving at constant velocity means the net force is zero.', 'Mistake 2: Thinking an object stops moving because no force acts on it. Without a net force it keeps moving; friction is itself a force that slows things down.',
     'Mistake 3: Confusing rest and motion with speed alone. The law is about velocity, so a change in direction also needs a net force.', 'Mistake 4: Forgetting that the law refers to the net force. Several forces that balance out give the same result as no force at all.'].join('\n');
-  const way = underWays([law], law, text, undefined)[0], at = underSpot([law], law, way.w, way.h)!;
+  // The board's own size when that fits under the heading, else one made for the place.
+  const way = underWays([law], law, text, undefined)[0] ?? writtenSize(text, undefined), at = underSpot([law], law, way.w, way.h)!;
   assert.ok(Math.abs(at.x - 376) < 8, JSON.stringify(at));
   assert.ok(at.y >= getElementBounds(law).y + getElementBounds(law).h && at.y + way.h <= 784, JSON.stringify({ at, h: way.h }));
   // A short text is written as before.

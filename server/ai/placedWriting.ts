@@ -24,7 +24,7 @@ export const placeOf = (g: Array<string | undefined>): VoiceAction['position'] =
 
 /** «… πάνω», «… πάνω στο κέντρο», "… top center". */
 const UPDOWN = /\s*,?\s(?:(πανω|επανω|ψηλα|κατω|χαμηλα)(?: (?:στο κεντρο|στη μεση))?|(?:(?:at|in|on) the )?(top|bottom) (?:cent(?:er|re)|middle|(left|right)))[.!]?$/u;
-const HIGH = new RegExp(`^(${VERB}) (ψηλα|χαμηλα)(?: στον πινακα| στη διαφανεια)?\\s*[:,]?\\s+(?=\\S)`, 'u');
+const HIGH = new RegExp(`^(${VERB}) (ψηλα|χαμηλα|στην κορυφη)(?: στον πινακα| στη διαφανεια| του πινακα| τησ διαφανειασ)?\\s*[:,]?\\s+(?!(?:τησ|του) )(?=\\S)`, 'u');
 const last = (folded: string): { at: number; position: VoiceAction['position'] } | null => {
   const m = UPDOWN.exec(folded) ?? BACK.exec(folded);
   return m && { at: m.index, position: m.length === 4 ? (`${/^(?:κατω|χαμηλα|bottom)/.test(m[1] ?? m[2]) ? 'bottom' : 'top'}${m[3] ? `-${m[3]}` : ''}` as VoiceAction['position']) : placeOf(m.slice(1)) };
@@ -43,7 +43,7 @@ export function placedWriting(text: string): { plain: string; position: VoiceAct
   const said = text.trim().replace(/^(?:(?:λούμινα|lumina)[, ]+)/i, ''), folded = foldGreek(said);
   if (folded.length !== said.length) return null;
   const high = HIGH.exec(folded);
-  if (high) return { plain: `${said.slice(0, high[1].length)} ${said.slice(high[0].length)}`, position: high[2] === 'ψηλα' ? 'top' : 'bottom', atEnd: false };
+  if (high) return { plain: `${said.slice(0, high[1].length)} ${said.slice(high[0].length)}`, position: high[2] === 'χαμηλα' ? 'bottom' : 'top', atEnd: false };
   const front = FRONT.exec(folded);
   if (front) {
     const rest = said.slice(front[0].length);
