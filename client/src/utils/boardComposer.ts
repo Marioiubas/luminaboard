@@ -352,7 +352,7 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
         return { height: codeSize(block.content, px).h, build: (x, y) => ({ id: uid('txt'), kind: 'text', x, y, text: block.content, color: ink, fontSize: px, code: block.code, createdAt: Date.now() }) };
       }
       if (block.type === 'heading') return { ...textItem(block.content, { fontSize: size + 4, bold: true, color: '#4338ca', maxWidth: colW }), keep: true };
-      const keep = blocks[i + 1]?.type === 'math' && (/:\s*$/.test(block.content) || (block.type === 'text' && block.content.length < 160));
+      const keep = (blocks[i + 1]?.type === 'math' || !!blocks[i + 1]?.code) && (/:\s*$/.test(block.content) || (block.type === 'text' && block.content.length < 160));
       return { ...textItem(block.type === 'bullet' ? `• ${block.content}` : block.content, { fontSize: size, color: ink, maxWidth: colW }), keep };
     });
     const titleSize = size + 10;

@@ -8,10 +8,17 @@ const TERMS: [RegExp, string][] = [
   [/λιστ/, 'λίστα: «κόμβος» (not node), «δεδομένα» and «δείκτης» of each node (not data, next, pointer, null, head), «εισαγωγή» and «διαγραφή» κόμβου. ΓΛΩΣΣΑ has no pointers and no records: no program and no commands about nodes, the steps are told in words.'],
   [/δεντρ|δενδρ/, 'δέντρο: «ρίζα», «κόμβος», «παιδί», «φύλλα», «υποδέντρο», «δυαδικό δέντρο αναζήτησης» (not root, node, leaf, BST). ΓΛΩΣΣΑ has no pointers and no records: no program about nodes, the steps are told in words.'],
   [/υποπρογραμμ|διαδικασι|συναρτησ|παραμετρ/, 'υποπρογράμματα: «συνάρτηση» gives back one value and is used inside an expression, «διαδικασία» is called with ΚΑΛΕΣΕ; «τυπικές παράμετροι» in the heading, «πραγματικές παράμετροι» in the call (not arguments, return). Facts of ΓΛΩΣΣΑ: a function gives its value back only by «όνομα ← έκφραση» inside it, there is no command ΕΠΙΣΤΡΕΨΕ; a function neither reads nor prints; all variables are local (περιορισμένη εμβέλεια), there are no global ones; the values of the actual parameters pass to the formal ones at the call, and when a procedure ends the values of the formal ones pass back to the actual ones; same number, order and type. The parameters are declared again in the ΜΕΤΑΒΛΗΤΕΣ of the subprogram, each command on a line of its own:\nΣΥΝΑΡΤΗΣΗ Εμβαδόν(α, β): ΠΡΑΓΜΑΤΙΚΗ\nΜΕΤΑΒΛΗΤΕΣ\nΠΡΑΓΜΑΤΙΚΕΣ: α, β\nΑΡΧΗ\nΕμβαδόν ← α * β\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ\nΔΙΑΔΙΚΑΣΙΑ Αντιμετάθεση(α, β)\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: α, β, temp\nΑΡΧΗ\ntemp ← α\nα ← β\nβ ← temp\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ'],
-  [/ταξινομ|αναζητησ/, '«ταξινόμηση ευθείας ανταλλαγής (φυσαλίδας)», «σειριακή αναζήτηση», «δυαδική αναζήτηση» (not bubble sort, linear search, binary search). They work on a «πίνακας» Α with places 1 to Ν (not λίστα, not from 0); δυαδική needs it sorted and has «μέσο ← (πρώτο + τελευταίο) div 2», written in a sentence with div, never as a fraction.'],
-  [/επαναληψ|βροχ|(?<!\p{L})οσο(?!\p{L})|μεχρισ/u, '«δομή επανάληψης», «εμφωλευμένοι βρόχοι», the commands «Όσο … επανάλαβε», «Μέχρις_ότου», «Για … από … μέχρι» (not loop, while, for, repeat).'],
+  [/ταξινομ|αναζητησ/, '«ταξινόμηση ευθείας ανταλλαγής (φυσαλίδας)», «σειριακή αναζήτηση», «δυαδική αναζήτηση» (not bubble sort, linear search, binary search). They work on a «πίνακας» Α with places 1 to Ν (not λίστα, not from 0); δυαδική needs it sorted and has «μέσο ← (πρώτο + τελευταίο) div 2», written in a sentence with div, never as a fraction. In the book φυσαλίδα goes from the end of the table to its start: for i from 2 to Ν, for j from Ν down to i (με_βήμα -1), if Α[j-1] > Α[j] the two are swapped; so each pass brings the smallest of the rest up to place i - 1 (not the largest to the end). It always makes Ν - 1 passes; stopping early when nothing was swapped is an improvement of it, not part of it. An example is worked out in this order.'],
+  [/επαναληψ|βροχ|(?<!\p{L})οσο(?!\p{L})|μεχρισ/u, '«δομή επανάληψης», «εμφωλευμένοι βρόχοι», the commands «Όσο … επανάλαβε», «Μέχρις_ότου», «Για … από … μέχρι» (not loop, while, for, repeat). «Όσο» checks before each turn, goes on while the condition is true and may make no turn; «Μέχρις_ότου» checks after each turn, stops when the condition becomes true and makes at least one; «Για» is for a known number of turns, με_βήμα when the step is not 1. Their forms:\nΌσο συνθήκη επανάλαβε\nεντολές\nΤέλος_επανάληψης\nΑρχή_επανάληψης\nεντολές\nΜέχρις_ότου συνθήκη\nΓια μεταβλητή από τιμή_1 μέχρι τιμή_2 με_βήμα β\nεντολές\nΤέλος_επανάληψης'],
+  [/(?<!με )(?<!ταξινομηση )(?<!πολλαπλησ )επιλογ|συνθηκ|(?<!\p{L})αν(?= ?(?:…|τοτε|αλλιωσ))/u, '«απλή επιλογή», «σύνθετη επιλογή», «πολλαπλή επιλογή», «εμφωλευμένες επιλογές» (not if, else, switch). Their forms:\nΑν συνθήκη τότε\nεντολές\nΤέλος_αν\nΑν συνθήκη τότε\nεντολές_1\nΑλλιώς\nεντολές_2\nΤέλος_αν\nΑν συνθήκη_1 τότε\nεντολές_1\nΑλλιώς_αν συνθήκη_2 τότε\nεντολές_2\nΑλλιώς\nεντολές_3\nΤέλος_αν'],
+  [/(?<!\p{L})γραφο(?:σ|ι|υ|υσ)?(?!\p{L})|(?<!\p{L})γραφων(?!\p{L})/u, 'γράφος: «κόμβοι» (or σημεία, κορυφές) and «ακμές» (or γραμμές, τόξα) that join them; the most general data structure, because lists and trees are graphs too; «κατευθυνόμενος» when the edges have a direction. Examples: roads between cities, networks. The book says no more: short notes, no sums of degrees, no G = (V, E), no adjacency matrix, no times.'],
   [/πινακ(?:εσ|ων)|διαστατ\p{L}* πινακ|πινακα \p{L}(?!\p{L})/u, '«μονοδιάστατος / δισδιάστατος πίνακας», «στοιχείο», «δείκτης», written Α[i], Α[i, j], the first place is 1 (not array, index; not from 0).'],
+  [/(?<!\p{L})(?:εν(?:ασ|οσ)|του|τον|των|τουσ|οι|ο)? ?αλγοριθμ(?:οσ|ου|ο|ων|ουσ|οι)?$|κριτηρια/u, 'αλγόριθμος: a finite series of actions, strictly defined and carried out in finite time, that aims at solving a problem. Five criteria: είσοδος, έξοδος, καθοριστικότητα, περατότητα, αποτελεσματικότητα. Ways to show one: ελεύθερο κείμενο, διαγραμματικές τεχνικές (διάγραμμα ροής), φυσική γλώσσα κατά βήματα, κωδικοποίηση (ψευδογλώσσα or a program). Three structures: ακολουθία, επιλογή, επανάληψη.'],
+  [/δομ(?:η|εσ|ων|ησ) δεδομενων/, 'δομές δεδομένων: a set of stored data worked on by a set of operations. Eight operations: προσπέλαση, εισαγωγή, διαγραφή, αναζήτηση, ταξινόμηση, αντιγραφή, συγχώνευση, διαχωρισμός. «Στατικές»: their size is fixed when the program is written, in neighbouring places of memory (πίνακας); «δυναμικές»: their size changes while it runs, not in neighbouring places (λίστα).'],
 ];
+/** What holds for every program of the lesson. */
+const PROGRAMS = /στοιβ|ουρα|λιστ|προγραμμ|αλγοριθμ|εντολ|συνθηκ|επαναληψ|επιλογ|βροχ|μεταβλητ|σταθερ|τελεστ|εκφρασ|πινακ(?:εσ|ων)|διαστατ|ταξινομ|αναζητησ|διαδικασι|συναρτησ|παραμετρ|δομ(?:η|εσ|ων|ησ)(?!\p{L})|λογικ|λαθ|γλωσσα|ψευδογλωσσ/u;
+const ALWAYS = 'In ΓΛΩΣΣΑ and its pseudocode «=» compares and «←» gives a value; there is no ==, !=, %, //, +=. Different is <>, whole division DIV, its remainder MOD, power ^; ΚΑΙ, Ή, ΟΧΙ join conditions; types ΑΚΕΡΑΙΕΣ, ΠΡΑΓΜΑΤΙΚΕΣ, ΧΑΡΑΚΤΗΡΕΣ, ΛΟΓΙΚΕΣ. Mistakes of other languages (= or ==, semicolons, indentation) are not mistakes of this lesson. The form of a command is written as its lines, never as a formula.';
 const INFORMATICS = /πληροφορικ|αεππ|αναπτυξη εφαρμογων|informatics|computer science/;
 const OF_ITSELF = /στοιβ|δομ(?:η|εσ|ων|ησ) δεδομενων|συνδεδεμεν|υποπρογραμμ|αλγοριθμ/;
 const OTHER_LANGUAGE = /python|παιθον|java|(?<!\p{L})c\+\+|αγγλικ|english/iu;
@@ -23,6 +30,7 @@ export function schoolTerms(said: string, subject = ''): string {
   const t = foldGreek(said);
   if (OTHER_LANGUAGE.test(t) || !(INFORMATICS.test(foldGreek(subject)) || (!subject && OF_ITSELF.test(t)))) return '';
   const own = TERMS.filter(([topic]) => topic.test(t)).map(([, words]) => `- ${words}`);
+  if (PROGRAMS.test(t)) own.push(`- ${ALWAYS}`);
   return own.length ? `Words of the Greek school book, which the exams use. Write these and no English ones, not even in brackets:\n${own.join('\n')}\nAny program is in the book's «ΓΛΩΣΣΑ» or its pseudocode, each command on a line of its own (\\n between them), in a block that holds nothing else.` : '';
 }
 
@@ -33,6 +41,8 @@ export function glossaSlips(text: string): string[] {
   if (back >= 0 && !no(back)) out.push('ΓΛΩΣΣΑ has no command ΕΠΙΣΤΡΕΨΕ: a function gives its value back by «όνομα ← έκφραση»');
   if (all >= 0 && !no(all)) out.push('ΓΛΩΣΣΑ has no global variables: all are local');
   if (/(?:front|rear) ?(?:=|←) ?[-–−] ?1/.test(t)) out.push('an empty queue has front = 0 and rear = 0, and the places start from 1');
+  const same = t.search(/[=!]=(?!=)/), gives = t.search(/(?<!\p{L})(?:το|του|με|τελεστησ|συμβολο) [«"']?= ?[»"']? [^.←\n]{0,40}(?:αναθεσ|εκχωρησ)/u);
+  if ((same >= 0 && !no(same)) || (gives >= 0 && !no(gives))) out.push('in ΓΛΩΣΣΑ «=» compares and «←» gives a value; there is no ==');
   const not = programsIn(text).filter((p) => p.code && !isGlossa(p.s));
   if (not.length) out.push(`this is not ΓΛΩΣΣΑ: «${not[0].s.split('\n')[0].trim()} …». Write only commands that ΓΛΩΣΣΑ has, with its ΜΕΤΑΒΛΗΤΕΣ and ΑΡΧΗ, or tell the steps in words`);
   return out;
@@ -43,8 +53,10 @@ export const withDiv = (latex: string): string => latex
   .replace(/(?:\\left\s*)?\\lfloor\s*\\[dt]?frac\{((?:[^{}]|\{[^{}]*\})*)\}\{(\w+)\}\s*(?:\\right\s*)?\\rfloor/g, (_, a: string, b: string) => `${/[+-]/.test(a) ? `(${a})` : a}\\ \\text{div}\\ ${b}`)
   .replace(/\\[dt]?frac\{((?:[^{}]|\{[^{}]*\})*)\}\{2\}/g, (all: string, a: string) => (/πρ[ώω]το/.test(a) && /τελευτα[ίι]ο/.test(a) ? `(${a})\\ \\text{div}\\ 2` : all));
 
-/** Accents that the AI puts wrong in the words of the lesson. */
+/** Accents that the AI puts wrong in the words of the lesson, and «Επανάλαβε … Μέχρις_ότου», which begins with «Αρχή_επανάληψης». */
 export const wellAccented = (text: string): string => text
+  .replace(/^([ \t]*)Επανάλαβε[ \t]*(?=\n(?:(?!^[ \t]*Τέλος_επανάληψης)[\s\S])*?^[ \t]*Μέχρις[_ ]ότου)/gm, '$1Αρχή_επανάληψης').replace(/^([ \t]*)ΕΠΑΝΑΛΑΒΕ[ \t]*(?=\n(?:(?!^[ \t]*ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ)[\s\S])*?^[ \t]*ΜΕΧΡΙΣ[_ ]ΟΤΟΥ)/gm, '$1ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ')
+  .replace(/(?<=[\p{L}\]])\[([\p{L}\d]+(?:[+\-−]\d)?), ([\p{L}\d]+(?:[+\-−]\d)?)\]/gu, '[$1,$2]')
   .replace(/υποπρογραμμα(?!\p{L})/gu, 'υποπρόγραμμα').replace(/Υποπρογραμμα(?!\p{L})/gu, 'Υποπρόγραμμα')
   .replace(/(?<!\p{L})(απ)?ώθησεις(?!\p{L})/gu, (_, a?: string) => `${a ?? ''}ωθήσεις`).replace(/(?<!\p{L})(απ)?ώθησεων(?!\p{L})/gu, (_, a?: string) => `${a ?? ''}ωθήσεων`);
 

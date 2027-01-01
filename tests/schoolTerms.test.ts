@@ -90,3 +90,22 @@ test('the middle of a table is written with div, and the accents of the lesson a
   assert.equal(withDiv('\\frac{α + β}{2}'), '\\frac{α + β}{2}');
   assert.equal(wellAccented('Το υποπρογραμμα και οι ώθησεις, όχι τα υποπρογράμματα'), 'Το υποπρόγραμμα και οι ωθήσεις, όχι τα υποπρογράμματα');
 });
+
+test('what = and ← mean goes with every topic of programs, and == is found', () => {
+  for (const said of ['γράψε σημειώσεις για τη δομή επιλογής', 'γράψε σημειώσεις για τις μεταβλητές', 'γράψε σημειώσεις για τους τελεστές', 'σημειώσεις για τις δομές επανάληψης']) assert.match(schoolTerms(said, 'Πληροφορική'), /«=» compares/, said);
+  assert.match(schoolTerms('γράψε σημειώσεις για τη δομή επιλογής', 'Πληροφορική'), /Τέλος_αν/);
+  assert.match(schoolTerms('γράψε σημειώσεις για τους γράφους', 'Πληροφορική'), /ακμές/);
+  assert.match(schoolTerms('γράψε σημειώσεις για την ταξινόμηση φυσαλίδας', 'Πληροφορική'), /με_βήμα -1/);
+  for (const said of ['σβήσε τον πίνακα', 'γράψε καλημέρα', 'βάλε ένα χρονόμετρο πέντε λεπτά']) assert.equal(schoolTerms(said, 'Πληροφορική'), '', said);
+  assert.equal(glossaSlips('Συνηθισμένο λάθος είναι η χρήση του = αντί του ==.').length, 1);
+  assert.equal(glossaSlips('Το = χρησιμοποιείται για ανάθεση τιμής.').length, 1);
+  for (const right of ['Το ← χρησιμοποιείται για εκχώρηση τιμής, το = για σύγκριση.', 'Οι τελεστές σύγκρισης είναι =, <>, <, >, <=, >=.', 'Αν x = 5, γίνεται εκχώρηση y ← 2.', 'Στη ΓΛΩΣΣΑ δεν υπάρχει ο τελεστής ==.']) assert.deepEqual(glossaSlips(right), [], right);
+});
+
+test('the loop that checks at its end begins as in the book', () => {
+  const [words, code] = programsIn(wellAccented('Η γενική μορφή είναι:\nΕπανάλαβε\nεντολές\nΜέχρις_ότου συνθήκη'));
+  assert.equal(words.s, 'Η γενική μορφή είναι:');
+  assert.equal(code.s, 'Αρχή_επανάληψης\n   εντολές\nΜέχρις_ότου συνθήκη');
+  assert.ok(code.code && isGlossa(code.s));
+  assert.equal(wellAccented('το Α[2, 3] και το Α[i, j+1]'), 'το Α[2,3] και το Α[i,j+1]');
+});
