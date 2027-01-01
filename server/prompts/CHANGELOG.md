@@ -129,3 +129,4 @@ To change a prompt:
 | `program@2027-01-01.1` | A whole ΓΛΩΣΣΑ program as an example; the greatest and least start from the first value read; the value that ends the input is never counted. |
 | `program@2026-12-31.1` | Programs for the board in ψευδογλώσσα, ΓΛΩΣΣΑ or Python. The first two are run by the app, and written once more with the error when they stop. |
 | `notes@2027-01-01.1` | A Greek informatics class is told the words of its school book for the topic («ώθηση», «απώθηση», «υποχείλιση», not push, pop, underflow); the same list goes with spoken commands, live notes and programs. Live, a page on the stack had only the English words. |
+| `notes@2027-01-01.2` | With the book's words go the facts of ΓΛΩΣΣΑ: no ΕΠΙΣΤΡΕΨΕ, no global variables, places from 1, how parameters pass. Live, a page on subprograms had the first two wrong. What is wrong for certain is asked for once more; a program in the notes keeps its own lines. |

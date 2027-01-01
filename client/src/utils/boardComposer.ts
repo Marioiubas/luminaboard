@@ -10,7 +10,7 @@ import {
   Point,
   TextElement,
 } from '@shared/types';
-import { STICKY_PADDING, SelectionRect, getElementBounds, mathBoxSize, wrapTextToWidth } from './canvasRenderer';
+import { STICKY_PADDING, SelectionRect, codeSize, getElementBounds, mathBoxSize, wrapTextToWidth } from './canvasRenderer';
 import { t } from '../i18n';
 
 const MARGIN = 36;
@@ -345,6 +345,11 @@ export function composeNotes(notes: { title: string; blocks: CopilotResponse['bl
         const el: MathElement = { id: uid('math'), kind: 'math', x: 0, y: 0, latex: block.content, color: '#1e1b4b', fontSize: Math.max(24, Math.round(size * 1.3)), createdAt: Date.now() }; // below 24 the page draws it larger than its measured box
         while (mathBoxSize(el).w > colW && el.fontSize > 14) el.fontSize -= 2;
         return { height: mathBoxSize(el).h, build: (x, y) => ({ ...el, x, y }) };
+      }
+      if (block.code) {
+        let px = size;
+        while (codeSize(block.content, px).w > colW && px > 12) px -= 1;
+        return { height: codeSize(block.content, px).h, build: (x, y) => ({ id: uid('txt'), kind: 'text', x, y, text: block.content, color: ink, fontSize: px, code: block.code, createdAt: Date.now() }) };
       }
       if (block.type === 'heading') return { ...textItem(block.content, { fontSize: size + 4, bold: true, color: '#4338ca', maxWidth: colW }), keep: true };
       const keep = blocks[i + 1]?.type === 'math' && (/:\s*$/.test(block.content) || (block.type === 'text' && block.content.length < 160));

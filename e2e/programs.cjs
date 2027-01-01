@@ -221,6 +221,11 @@ run(async () => {
   check('a very long program stands clear of the live panel, all of it on the board', merged && merged.y + merged.text.split('\n').length * merged.fontSize * 1.32 <= 896 && (merged.x >= foot.right || merged.y + merged.text.split('\n').length * merged.fontSize * 1.32 <= foot.top), JSON.stringify([merged, foot]));
   await shot('7-merge');
   await clean();
+  await say('γράψε σημειώσεις για τα υποπρογράμματα');
+  const notes = await once((list) => programs(list).length === 1 && list.length === 5), fn = notes && programs(notes)[0];
+  check('a program inside the notes keeps its lines and colours, and what ΓΛΩΣΣΑ does not have is asked for again', fn && /\n {3}Εμβαδόν ← α \* β\n/.test(fn.text) && tidy(notes) && !notes.some((e) => /ΕΠΙΣΤΡΕΨΕ/.test(e.text)), told(notes || await items()));
+  await shot('7-notes');
+  await clean();
   await say('βάλε μαύρο φόντο');
   await say('γράψε τη δομή επιλογής');
   await once((list) => programs(list).length === 1);

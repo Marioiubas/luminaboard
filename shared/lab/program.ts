@@ -157,6 +157,33 @@ export function isProgram(text: string): boolean {
   try { parseGlossa(plainForm(text, {}).source); return true; } catch { return false; }
 }
 
+const SHUTS: Record<string, RegExp> = {
+  ΣΥΝΑΡΤΗΣΗ: /^ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ$/, ΔΙΑΔΙΚΑΣΙΑ: /^ΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ$/, ΠΡΟΓΡΑΜΜΑ: /^ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ$/, ΑΛΓΟΡΙΘΜΟΣ: /^ΤΕΛΟΣ$/,
+  ΓΙΑ: /^ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ$/, ΟΣΟ: /^ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ$/, ΑΡΧΗ_ΕΠΑΝΑΛΗΨΗΣ: /^ΜΕΧΡΙΣ_ΟΤΟΥ$/, ΑΝ: /^ΤΕΛΟΣ_ΑΝ$/, ΕΠΙΛΕΞΕ: /^ΤΕΛΟΣ_ΕΠΙΛΟΓΩΝ$/,
+};
+
+/** A text with lines of a program in it, in its parts: the words as they are, the program with its indentation. */
+export function programsIn(text: string): { code: boolean; s: string }[] {
+  const lines = text.replace(/\r/g, '').split('\n').filter((l) => !/^\s*```/.test(l)), out: { code: boolean; s: string }[] = [];
+  let words: string[] = [];
+  const flush = () => { const s = words.join('\n').trim(); if (s) out.push({ code: false, s }); words = []; };
+  for (let i = 0; i < lines.length; i++) {
+    const first = wordsOf(lines[i])[0] ?? '', shut = SHUTS[first];
+    let end = -1;
+    if (shut) for (let j = i + 1, deep = 1; j < lines.length && end < 0; j++) {
+      const w = wordsOf(lines[j])[0] ?? '';
+      if (w !== 'ΣΥΝΑΡΤΗΣΗ' && SHUTS[w] && String(SHUTS[w]) === String(shut)) deep++;
+      else if (shut.test(w) && --deep === 0) end = j;
+    }
+    if (end < i + 2) { words.push(lines[i]); continue; }
+    flush();
+    out.push({ code: true, s: tidyGlossa(lines.slice(i, end + 1).filter((l) => l.trim()).join('\n')) });
+    i = end;
+  }
+  flush();
+  return out;
+}
+
 const NUMBERS = [5, 8, 3, 12, 7, 10, 4, 9, 6, 2, 15, 11, 14, 1, 13];
 const WORDS = ['Άννα', 'Νίκος', 'Ελένη', 'Γιώργος', 'Μαρία', 'Πέτρος'];
 const HELPER = 'βοηθητική_τιμή';
