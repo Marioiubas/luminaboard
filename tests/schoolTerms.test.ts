@@ -5,8 +5,9 @@ import { runWithAIContext } from '../server/aiContext';
 import { inGlossa, isGlossa, programsIn } from '../shared/lab/program';
 import { formulaEms } from '../client/src/utils/formulaSize';
 import { wholeSentences, writeNotes } from '../server/ai/boardWriter';
+import { everyReady, written } from '../server/ai/readyPrograms';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
-import { commandLines, englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from '../server/ai/schoolTerms';
+import { classicProgram, commandLines, englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutAsides, withoutEnglishTwin, withoutValue } from '../server/ai/schoolTerms';
 
 test('the words of the school book for what was asked', () => {
   const both = schoolTerms('γράψε σημειώσεις για τη στοίβα και την ουρά', 'Πληροφορική');
@@ -143,4 +144,46 @@ test('lines of a formula one under the other are measured one by one', () => {
   const one = formulaEms('\\text{εντολές}').h;
   assert.ok(formulaEms('\\text{Όσο}\\\\\\text{εντολές}\\\\\\text{Τέλος}').h >= 3 * one);
   assert.ok(formulaEms('a = \\frac{1}{2} \\\\ c = d').h > formulaEms('a = \\frac{1}{2}').h + 1);
+});
+
+const notesOn = async (topic: string, blocks: Array<{ type: string; content: string }>) => {
+  const room = { subject: 'Πληροφορική', language: 'el', pages: [{ id: 'p', elements: [] }], activePageId: 'p' } as unknown as RoomState;
+  let asked = 0;
+  setJsonAIForTests((async () => { asked++; return { raw: { title: 'Τ', reply: '', blocks }, providerUsed: 'anthropic' }; }) as never);
+  try {
+    const out = await runWithAIContext({ language: 'el' } as never, () => writeNotes({ kind: 'write_notes', text: topic }, room)) as unknown as { notes: { blocks: Array<{ type: string; content: string; code?: string }> } };
+    return { asked, blocks: out.notes.blocks };
+  } finally { setJsonAIForTests(null); }
+};
+
+test('the symbols of ΓΛΩΣΣΑ are not explained in a lesson about something else, and no heading is left with nothing under it', async () => {
+  const live = [
+    { type: 'heading', content: 'Βασικές λειτουργίες' }, { type: 'bullet', content: 'Προσπέλαση: ανάγνωση ενός στοιχείου της δομής.' },
+    { type: 'heading', content: 'Τελεστές στην ΓΛΩΣΣΑ' }, { type: 'bullet', content: 'Το «=» συγκρίνει, ενώ το «←» δίνει τιμή σε μεταβλητή.' }, { type: 'bullet', content: 'Το <> σημαίνει διάφορο, το DIV είναι η ακέραια διαίρεση, το MOD το υπόλοιπό της και το ^ η δύναμη.' },
+    { type: 'heading', content: 'Παράδειγμα' }, { type: 'text', content: 'Η αναζήτηση του 10 δίνει τη θέση 3. Η διαφορά γράφεται με <>.' },
+    { type: 'heading', content: 'Συχνό λάθος' },
+  ];
+  assert.deepEqual((await notesOn('δομές δεδομένων', live)).blocks.map((b) => b.content), ['Βασικές λειτουργίες', 'Προσπέλαση: ανάγνωση ενός στοιχείου της δομής.', 'Παράδειγμα', 'Η αναζήτηση του 10 δίνει τη θέση 3.']);
+  // The lesson about them keeps them.
+  assert.equal((await notesOn('μεταβλητές και τελεστές', live)).blocks.filter((b) => /DIV|«←»/.test(b.content)).length, 2);
+  for (const kept of ['Αν Α[i] = key, τότε θέση ← i και η αναζήτηση σταματά.', 'Η ώθηση αυξάνει το top κατά 1: top ← top + 1.', 'Άρτιος όταν x MOD 2 = 0.', 'Για x = 17 είναι x DIV 5 = 3 και x MOD 5 = 2.', 'Έστω 3.5 και 4. Στο πρώτο πέρασμα (i = 2) αλλάζουν.']) assert.equal(withoutAsides(kept, 'ταξινόμηση'), kept);
+  assert.equal(withoutAsides('Το «=» συγκρίνει δύο τιμές.', 'δομή επιλογής'), 'Το «=» συγκρίνει δύο τιμές.');
+});
+
+test('a program that uses a value nobody gave is not shown to a class', async () => {
+  const sort = 'ΠΡΟΓΡΑΜΜΑ Φυσαλίδα\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: i, j, Ν, temp, Α[10]\nΑΡΧΗ\nΓΙΑ i ΑΠΟ 2 ΜΕΧΡΙ Ν\nΓΙΑ j ΑΠΟ Ν ΜΕΧΡΙ i ΜΕ_ΒΗΜΑ -1\nΑΝ Α[j-1] > Α[j] ΤΟΤΕ\ntemp ← Α[j-1]\nΑ[j-1] ← Α[j]\nΑ[j] ← temp\nΤΕΛΟΣ_ΑΝ\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\nΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ';
+  assert.equal(withoutValue(inGlossa(sort)!), 'Ν');
+  assert.match(glossaSlips(sort).join(), /«Ν» before anything gives it a value/);
+  // Asked for once more; then the app's own program, or none.
+  const own = await notesOn('ταξινόμηση φυσαλίδας', [{ type: 'heading', content: 'Πρόγραμμα' }, { type: 'text', content: sort }]);
+  assert.equal(own.asked, 2);
+  assert.equal(own.blocks[1].content, classicProgram('ταξινόμηση φυσαλίδας'));
+  assert.equal(own.blocks[1].code, 'glossa');
+  const none = await notesOn('πίνακες', [{ type: 'text', content: 'Ο πίνακας έχει στοιχεία.' }, { type: 'heading', content: 'Πρόγραμμα' }, { type: 'text', content: sort }]);
+  assert.deepEqual(none.blocks.map((b) => b.content), ['Ο πίνακας έχει στοιχεία.']);
+  for (const p of everyReady()) for (const form of ['program', 'algorithm'] as const) assert.equal(withoutValue(written(p, form).text), null, `${p.name} ${form}`);
+});
+
+test('the values of a condition are ΑΛΗΘΗΣ and ΨΕΥΔΗΣ', () => {
+  assert.equal(wellAccented('Το αποτέλεσμα είναι ΑΛΗΘΕΣ ή ΨΕΥΔΕΣ.'), 'Το αποτέλεσμα είναι ΑΛΗΘΗΣ ή ΨΕΥΔΗΣ.');
 });
