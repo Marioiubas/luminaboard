@@ -315,6 +315,94 @@ test('readToolResult: only known statuses and bounded text from the browser', ()
   assert.equal(readToolResult({ status: 'done', summary: 'x'.repeat(999) }).summary.length, 300);
 });
 
+/** A lesson of informatics: the exact rules know two sentences, everything else goes on. */
+const informaticsHost = (asked: string[], over: Partial<RealtimeHost> = {}) => fakeHost({
+  informatics: () => true,
+  exactly: (heard) => (/απ[όώ]θηση|απόσβεση/.test(heard) ? 'κάνε απώθηση' : /κύκλωσε το 12/.test(heard) ? 'κύκλωσε το 12' : null),
+  quick: (words) => !/πρόγραμμα/.test(words),
+  asSaid: async (words) => { asked.push(words); return [{ kind: 'organise', elementId: 'e1' } as VoiceAction]; },
+  ...over,
+});
+
+test('informatics: its words are listened for, its rules told, and programs go through the teacher’s words', async () => {
+  const g = await fakeGemini(), h = informaticsHost([]);
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  try {
+    s.start();
+    const setup = (await g.until((m) => Boolean(m.setup))).setup as { inputAudioTranscription: { customVocabulary: string[] }; systemInstruction: { parts: Array<{ text: string }> }; tools: unknown };
+    const words = setup.inputAudioTranscription.customVocabulary;
+    assert.ok(words.includes('απώθηση') && words.includes('ΓΛΩΣΣΑ') && !words.includes('χι στο τετράγωνο'));
+    assert.match(setup.systemInstruction.parts[0].text, /This lesson is informatics/);
+    const tools = JSON.stringify(setup.tools);
+    assert.ok(tools.includes('"as_said"') && !tools.includes('"write_program"'));
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('informatics: what was said decides, not the tool picked for it, and it is done once', async () => {
+  const asked: string[] = [], finished: VoiceAction[] = [];
+  const g = await fakeGemini(), h = informaticsHost(asked, { finishStep: async (step) => { finished.push(step); return [step]; } });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 400 });
+  const answer = async (from: number) => { const call = await h.until('rt:tool_call', 4000, from); s.toolResult(call.callId, { status: 'done', summary: 'ok' }); return call; };
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    // The words come a moment after the call.
+    let from = h.sent.length;
+    g.say({ toolCall: { functionCalls: [{ id: 'd1', name: 'delete_element', args: { target: '#1' } }] } });
+    setTimeout(() => g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, κάνε απόσβεση.' } } }), 150);
+    assert.equal((await answer(from)).steps[0].kind, 'organise');
+    assert.deepEqual(asked, ['κάνε απώθηση']);
+    // A second tool for the same sentence changes nothing.
+    g.say({ toolCall: { functionCalls: [{ id: 'd2', name: 'edit_element', args: { target: '#1', text: 'x' } }] } });
+    await g.until((m) => JSON.stringify(m).includes('"d2"'));
+    assert.match(responses(g.got).find((r) => r.id === 'd2')!.response.summary, /already did everything/);
+    assert.equal(finished.length, 0);
+    g.say({ serverContent: { turnComplete: true } });
+    // Her own reading of the words, twice in one sentence, is one command; another one is another.
+    from = h.sent.length;
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, κύκλωσε το 12 και γράψε πρόγραμμα που βρίσκει το μέγιστο.' } } });
+    g.say({ toolCall: { functionCalls: [{ id: 'w1', name: 'as_said', args: { words: 'κύκλωσε το 12' } }] } });
+    await answer(from);
+    from = h.sent.length;
+    g.say({ toolCall: { functionCalls: [{ id: 'w2', name: 'as_said', args: { words: 'γράψε πρόγραμμα που βρίσκει το μέγιστο' } }] } });
+    await g.until((m) => JSON.stringify(m).includes('"w2"') || asked.length > 2);
+    assert.ok(asked.includes('κύκλωσε το 12'));
+    g.say({ serverContent: { turnComplete: true } });
+    // Slides are not content: the tool picked is the one run.
+    from = h.sent.length;
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, νέα διαφάνεια.' } } });
+    g.say({ toolCall: { functionCalls: [{ id: 'n1', name: 'new_slide', args: {} }] } });
+    assert.equal((await answer(from)).steps[0].kind, 'new_slide');
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('an answer in words is said and changes nothing on the board', async () => {
+  const g = await fakeGemini(), h = informaticsHost([], { asSaid: async () => [{ kind: 'answer', reply: 'Υποχείλιση: η στοίβα είναι άδεια.' } as VoiceAction] });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, κάνε απώθηση.' } } });
+    g.say({ toolCall: { functionCalls: [{ id: 'a1', name: 'as_said', args: { words: 'κάνε απώθηση' } }] } });
+    await g.until((m) => JSON.stringify(m).includes('"a1"'));
+    assert.match(responses(g.got).find((r) => r.id === 'a1')!.response.summary, /exactly this: Υποχείλιση/);
+    assert.ok(!h.sent.some((m) => m.type === 'rt:tool_call'));
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('speech settings the model does not take: the session goes on without them, once and for all', async () => {
   const g = await fakeGemini();
   const h = fakeHost();

@@ -177,9 +177,12 @@ const HEARD: Array<[RegExp, string]> = [
   [/(?<=περιοδικο )πινακασ(?=\s|$)/g, 'πίνακα'],
 ];
 /** The words above put right, everything else left as it was heard. */
-export function repairPhrases(text: string): string {
+export const repairPhrases = (text: string): string => putRight(text, HEARD);
+
+/** Each pattern is matched on folded text (no accents, σ for ς) and replaced in the words themselves. */
+export function putRight(text: string, table: Array<[RegExp, string]>): string {
   let out = text;
-  for (const [re, to] of HEARD) {
+  for (const [re, to] of table) {
     // Same length as the text, so that a place in one is a place in the other.
     const folded = [...out].map((c) => { const f = foldText(c); return f.length === c.length ? f : c.toLowerCase(); }).join('');
     let shift = 0;

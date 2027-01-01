@@ -1,3 +1,4 @@
+import { isInformatics } from '../../shared/informatics';
 import { isProgram, loud, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
 import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, vagueNames, variablesOf } from '../../shared/lab/programNames';
 import type { DiagramElement, RoomState, TextElement, VoiceAction } from '../../shared/types';
@@ -32,7 +33,6 @@ const DO = '(?:γραψ(?:ε|εισ|τε)|βαλ(?:ε|εισ)|δειξ(?:ε|ει
 const NOUN = '(?:αλγοριθμο|προγραμμα|κωδικα|ψευδοκωδικα)';
 const VERB = new RegExp(`^${DO}`), ASKED = new RegExp(`^${DO}(?:εναν? |τον |το |ενα )?(?:απλο |μικρο |αντιστοιχο |ιδιο |συντομο )*(${NOUN})(?: |$)`);
 
-const isInformatics = (room: Pick<RoomState, 'subject'>): boolean => /πληροφορικ|α\.?ε\.?π\.?π|προγραμματισ|υπολογιστ|informatics|comput|programming/iu.test((room.subject ?? '').normalize('NFD').replace(/\p{M}/gu, ''));
 
 /** The program meant: the one touched, else the last one written on the slide. */
 export function programOnSlide(room: RoomState, pointed: Pointed = {}): TextElement | undefined {

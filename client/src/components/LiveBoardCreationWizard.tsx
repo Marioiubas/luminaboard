@@ -65,6 +65,10 @@ const DELIVERY_MODES: Array<{
   },
 ];
 
+/** The subject of the last whiteboard: a teacher mostly teaches the same one, and Lumina listens for its words. */
+const LAST_SUBJECT = 'luminaboard:last-subject';
+const lastSubject = (): string => { try { return localStorage.getItem(LAST_SUBJECT) ?? ''; } catch { return ''; } };
+
 const SUBJECT_SUGGESTIONS = [
   tr('Physics'),
   tr('Calculus'),
@@ -141,7 +145,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
     initialTpl ? initialTpl.title : tr('Live Classroom Session')
   );
   const [subject, setSubject] = useState(
-    initialTpl ? initialTpl.subject : tr('Physics & Kinematics')
+    initialTpl ? initialTpl.subject : lastSubject() || tr('Physics & Kinematics')
   );
   const [paperOverride, setPaperOverride] = useState<BoardBackground | 'auto'>('auto');
   const [lockedOnCreate, setLockedOnCreate] = useState(initialMode === 'online');
@@ -202,7 +206,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
     if (!tpl) {
       setTemplateId('');
       setTitle(tr('Open Whiteboard Session'));
-      setSubject(tr('General STEM'));
+      setSubject(lastSubject() || tr('General STEM'));
     } else {
       setTemplateId(tpl.id);
       setTitle(tpl.title);
@@ -215,6 +219,7 @@ export const LiveBoardCreationWizard: React.FC<LiveBoardCreationWizardProps> = (
     setCreating(true);
     setError(null);
     try {
+      try { localStorage.setItem(LAST_SUBJECT, subject.trim()); } catch { /* not remembered */ }
       const res = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

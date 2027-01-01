@@ -1,0 +1,90 @@
+// A lesson of informatics, spoken: a stand-in for Gemini Live writes down words as the live site did («κάνε απόσβεση»)
+// and picks the wrong tool for them. The teacher's words decide what happens on the board.
+const { chromium } = require('playwright');
+const { WebSocketServer } = require('ws');
+const fs = require('node:fs');
+const path = require('node:path');
+const { OUT, check: tell, run, onExit, startServer, sleep, WebSocket } = require('./lib.cjs');
+
+const check = (name, ok, detail = '') => tell(Boolean(ok), name + (detail && !ok ? `  (${detail})` : ''));
+
+run(async () => {
+  const out = process.env.E2E_OUT || path.join(OUT, 'spoken');
+  fs.mkdirSync(out, { recursive: true });
+  const wss = new WebSocketServer({ port: 4479 }), got = [];
+  let voice;
+  onExit(() => wss.close());
+  wss.on('connection', (ws) => {
+    voice = ws;
+    ws.on('message', (d) => { const m = JSON.parse(String(d)); got.push(m); if (m.setup) ws.send(JSON.stringify({ setupComplete: {} })); });
+  });
+  const server = await startServer(4159, { GEMINI_LIVE_URL: 'ws://localhost:4479', GEMINI_LIVE_KEY: 'test-key' });
+  const { room, teacherToken } = await (await fetch(`${server.url}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Μάθημα', subject: 'Πληροφορική', background: 'white', language: 'el' }) })).json();
+  const slide = () => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'room:join', roomCode: room.code, role: 'teacher', teacherToken, clientId: `probe-${Math.random().toString(36).slice(2)}`, name: 'Probe' })));
+    ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m.type === 'room:state') { ws.close(); resolve({ ...m.room.pages.find((p) => p.id === m.room.currentPageId), count: m.room.pages.length }); } });
+    ws.on('error', reject);
+  });
+  const until = async (find, ms = 9000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(80)) { const hit = await find(); if (hit) return hit; }
+    return null;
+  };
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  onExit(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, locale: 'el-GR', permissions: ['microphone'], hasTouch: true });
+  await context.addInitScript(([c, tok]) => {
+    sessionStorage.setItem(`luminaboard:teacher-token:${c}`, tok);
+    for (const [k, v] of [['luminaboard:teacher-checklist-dismissed', '1'], ['luminaboard:tour-seen:live-walkthrough-v1', '1'], ['lumina.lang', 'el'], ['lumina.speechLang', 'el-GR']]) localStorage.setItem(k, v);
+  }, [room.code, teacherToken]);
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${server.url}/?role=teacher&room=${room.code}`);
+  await page.getByRole('button', { name: /^ζωντανό μάθημα$/i }).click({ timeout: 20_000 });
+  check('the live voice starts', await until(() => got.some((m) => m.setup)));
+  const setup = got.find((m) => m.setup)?.setup;
+  check('it listens for the words of the lesson', setup?.inputAudioTranscription?.customVocabulary?.includes('απώθηση'));
+
+  let n = 0;
+  /** What was heard, and the tools the model picks for it. Returns what each was told. */
+  const say = async (heard, ...tools) => {
+    voice.send(JSON.stringify({ serverContent: { inputTranscription: { text: `Λούμινα, ${heard}` } } }));
+    const ids = tools.map(() => `c${++n}`);
+    for (const [i, [name, args]] of tools.entries()) voice.send(JSON.stringify({ toolCall: { functionCalls: [{ id: ids[i], name, args }] } }));
+    const answers = await until(() => { const all = got.flatMap((m) => m.toolResponse?.functionResponses ?? []); const mine = ids.map((id) => all.find((r) => r.id === id)?.response); return mine.every(Boolean) ? mine : null; }, 12_000);
+    voice.send(JSON.stringify({ serverContent: { turnComplete: true } }));
+    await sleep(300);
+    return answers ?? [];
+  };
+  const drawn = async (title) => (await slide()).elements.filter((e) => e.kind === 'diagram' && (e.spec.title || '').startsWith(title));
+  const cells = async (title) => JSON.stringify((await drawn(title)).map((e) => e.spec.rows));
+  const texts = async () => (await slide()).elements.filter((e) => e.kind === 'text').map((e) => e.text).join('\n');
+  const shot = (name) => page.screenshot({ path: path.join(out, `${name}.png`) });
+
+  await say('σχεδίασε έναν πίνακα όταν με τις τιμές 5, 8, 3, 12, 7.', ['organise', { layout: 'table', title: 'x | x²', rows: ['1 | 1'] }]);
+  check('an array with the values that were said', await until(async () => (await cells('Πίνακας Α[5]')) === '[[["5","8","3","12","7"]]]'), await cells(''));
+  await say('κύκλωσε το 12.', ['plot', { functions: ['y = x^2'] }]);
+  check('a ring around 12, no graph', await until(async () => (await drawn('')).length === 1 && (await drawn('Πίνακας'))[0].spec.tint?.some((t) => t.ring && t.col === 3)), await cells(''));
+  await say('αντιμετάθεσε το πρώτο με το τέταρτο.', ['as_said', { words: 'αντιμετάθεσε το πρώτο με το τέταρτο' }], ['edit_element', { target: '#1', text: 'x' }]);
+  check('two cells change places, once', await until(async () => (await cells('Πίνακας Α[5]')) === '[[["12","8","3","5","7"]]]'), await cells(''));
+  await shot('1-array');
+
+  const before = (await slide()).count;
+  const [fresh] = await say('νέα διαφάνεια.', ['new_slide', {}]);
+  check('a slide is a slide', await until(async () => (await slide()).count === before + 1), `${JSON.stringify(fresh)} ${(await slide()).count}`);
+  await say('σχεδίασε μια στιβά με τρία, εφτά, εννέα.', ['visualise', { text: 'οι νόμοι της θερμοδυναμικής' }]);
+  await say('κάνε αύξηση στο 5.', ['edit_element', { target: '#1', size: 'bigger' }]);
+  check('a stack, and 5 pushed on it', await until(async () => (await drawn('Στοίβα'))[0]?.spec.rows[0][1] === '5' && (await drawn('')).length === 1), await cells(''));
+  const [out1] = await say('κάνε απόσβεση.', ['delete_element', { target: '#1' }]);
+  check('popped, not deleted, and she is told it is done', await until(async () => (await drawn('Στοίβα'))[0]?.spec.rows[0][1] === '9') && out1?.status === 'done', `${await cells('')} ${JSON.stringify(out1)}`);
+  await shot('2-stack');
+
+  await say('νέα διαφάνεια.', ['new_slide', {}]);
+  await until(async () => (await slide()).count === before + 2);
+  await say('φτιάξε ένα πρόγραμμα στη γλώσσα C που εμφανίζει για', ['as_said', { words: 'φτιάξε ένα πρόγραμμα στη γλώσσα C που εμφανίζει για' }]);
+  check('a program in ΓΛΩΣΣΑ that greets', await until(async () => /ΠΡΟΓΡΑΜΜΑ[^]*ΓΡΑΨΕ 'Γεια'/.test(await texts())), await texts());
+  const [told] = await say('γράψε τη συριακή ένα-σύτηση.', ['as_said', { words: 'γράψε τη σειριακή αναζήτηση' }]);
+  check('the sequential search of the book', await until(async () => /Αλγόριθμος Σειριακή_αναζήτηση/.test(await texts())) && told?.status === 'done', await texts());
+  await shot('3-programs');
+  check('no page errors', !errors.length, errors.join(' | '));
+});
