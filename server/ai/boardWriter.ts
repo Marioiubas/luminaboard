@@ -18,6 +18,7 @@ import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
 import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
+import { englishTerms, schoolTerms, withoutEnglishTwin } from './schoolTerms';
 import { parseMath, variablesIn } from '../../shared/math/equivalence';
 import { checkSteps } from '../../shared/math/steps';
 import { numberOf } from '../../shared/math/study';
@@ -262,6 +263,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   const short = step.length === 'short', conclusion = step.length === 'conclusion', aside = step.length === 'aside', task = step.length === 'exercise' || step.length === 'solved';
   // An exercise is thought out before it is written, for as long as the teacher is told to wait; notes are written at once.
   const until = Date.now() + 26_000;
+  const terms = greek ? schoolTerms(topic, room.subject) : '';
   const ask = (more = '', think = task) => runConfiguredJsonAI({
     memory: false,
     systemPrompt: NOTES_PROMPT,
@@ -273,6 +275,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
       `On the slide now (do not write any of it again):\n${slideWords(room) || '(empty)'}`,
       task ? `Exercise on the experiment: ${topic}` : `Notes on: ${topic}`,
       unit ? unitNote(unit) : levelNote(topic, room),
+      terms,
       drawing && task ? `The experiment on the slide: ${drawing}. Its letters are the ones to use; the numbers may be others.` : drawing ? `A drawing stands beside the notes. It shows: ${drawing}. Any example in the notes is this very one: the same numbers and letters, no others.` : '',
       firstThree(topic) ? 'These are the 1st, the 2nd and the 3rd law, three in all. Leave the zeroth law out.' : '',
       more,
@@ -284,11 +287,12 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   });
   let ai = await ask().catch((err) => { if (!task || currentAbortSignal()?.aborted) throw err; console.warn(`[notes] the exercise was not ready in time, asked for without thinking. ${(err as Error).message}`); return ask('', false); });
   if (!ai) return { kind: 'none', reply: 'This needs an AI key.' };
-  const slips = greek && !/πληροφορικ|αγγλικ|informatics|english/i.test(room.subject ?? '') ? englishWords(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : [];
+  const english = (blocks: unknown): string[] => (terms ? englishTerms((Array.isArray(blocks) ? blocks : []).map((b) => { const part = b as { type?: unknown; content?: unknown } | null; if (!part || part.type === 'math' || typeof part.content !== 'string') return ''; part.content = withoutEnglishTwin(part.content); return part.content; }).join('\n')) : englishWords(blocks));
+  const slips = terms ? english(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : greek && !/πληροφορικ|αγγλικ|informatics|english/i.test(room.subject ?? '') ? englishWords(ai.raw.blocks).filter((w) => !new RegExp(`\\b${w}\\b`, 'i').test(topic)) : [];
   // Now and then one word of a Greek sentence comes in English («του βάρους parallel στο επίπεδο»).
-  if (slips.length && slips.length < 6) {
+  if (slips.length && (terms || slips.length < 6)) {
     const again = await ask(`Every word in Greek. In your last answer these were English: ${slips.join(', ')}.`, task && until - Date.now() > 15_000).catch(() => null);
-    if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && englishWords(again.raw.blocks).length < slips.length) ai = again;
+    if (again && Array.isArray(again.raw.blocks) && again.raw.blocks.length && english(again.raw.blocks).length < slips.length) ai = again;
   }
   // A sum that is wrong is not put in front of a class: once more, and then nothing.
   if (task) {

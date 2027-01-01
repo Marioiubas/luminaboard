@@ -15,6 +15,7 @@ import { placedWriting } from './placedWriting';
 import { fractionsSaid, quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { adjustTimer, timerRule } from './timerRule';
+import { schoolTerms } from './schoolTerms';
 import { flowOf, programOnSlide, programRule, solvedByProgram, writeProgram } from './programs';
 import { tidyProgram } from '../../shared/lab/program';
 import { oneText } from './oneText';
@@ -1413,6 +1414,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
     '',
     `Teacher said: "Lumina, ${req.text}"`,
     others.length ? `The recogniser's other guesses at the same words: ${others.map((t) => `"${t}"`).join(' / ')}` : '',
+    (currentAIContext()?.language ?? req.room.language) !== 'en' ? schoolTerms(req.text, subject) : '',
     asksForDefinition(req.text) ? DEFINITION_NOTE : '',
     asksForTranslation(req.text) ? TRANSLATION_NOTE : '',
     asksToDeleteIt(req.text) ? DELETE_IT_NOTE : '',
@@ -1581,6 +1583,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
     speech.length ? `Recent lesson speech (oldest first):\n${speech.map((l) => `- ${l}`).join('\n')}` : '',
     '',
     `Heard (no name said): "${req.text}"`,
+    (currentAIContext()?.language ?? req.room.language) !== 'en' ? schoolTerms(req.text, subject) : '',
     asksForDefinition(req.text) ? `If it is for you: ${DEFINITION_NOTE}` : '',
     asksForTranslation(req.text) ? `If it is for you: ${TRANSLATION_NOTE}` : '',
     asksToDeleteIt(req.text) ? `If it is for you: ${DELETE_IT_NOTE}` : '',

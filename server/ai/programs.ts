@@ -11,6 +11,7 @@ import { commandForm, everyReady, readInArray, readyProgram, validCheck, written
 import { exactTitle } from '../../shared/diagram/exact';
 import { foldedWithDigits } from './spokenNumbers';
 import { foldGreek } from './voiceRulesEl';
+import { schoolTerms } from './schoolTerms';
 import { commandInWords, commandOf, exampleOf, valueOfWords } from './programWords';
 
 /**
@@ -447,6 +448,7 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
       `Class language: ${el ? 'Greek' : 'English'}`,
       there ? `The program on the slide${old ? ' (this one is to be changed; give all of it)' : ''}:\n${there.text}` : '',
       `On the slide:\n${slideWords(room) || '(empty)'}`,
+      el && form !== 'python' ? schoolTerms(asked, room.subject) : '',
       `Request: ${asked}`,
       more,
     ].filter(Boolean).join('\n\n'),

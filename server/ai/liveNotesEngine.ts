@@ -4,6 +4,7 @@ import { LiveNoteSection, LiveNotesDoc, LiveNotesState, NoteStyle } from '../../
 import { either, fields, list, text, whole } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
 import { LIVE_NOTES_PROMPT } from '../prompts/liveLesson';
+import { schoolTerms } from './schoolTerms';
 import { finalSigmas } from '../../shared/greekText';
 import { formulaKey } from '../../shared/mathText';
 
@@ -296,6 +297,7 @@ export async function generateNoteOps(req: NoteUpdateRequest): Promise<NoteUpdat
     `New words from the teacher: "${req.newSpeech}"`,
     '',
     `A new section would be number ${nextSection}.`,
+    schoolTerms(req.newSpeech, req.subject),
     req.style === 'detailed'
       ? 'Style: this teacher wants fuller notes. A bullet may add an explanation or example (up to 40 words), and noting more of what is said is welcome.'
       : '',
