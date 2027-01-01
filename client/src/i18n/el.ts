@@ -5752,6 +5752,8 @@ export const el: Record<string, string> = {
   'Also “the pH of 0.01 M HCl”, “the oxidation number of Mn in KMnO4”, “the combustion of propane”, “the kinetic energy of 2 kg at 3 m/s”': 'Και «το pH διαλύματος HCl 0,01 M», «ο αριθμός οξείδωσης του Mn στο KMnO4», «γράψε την καύση του προπανίου», «η κινητική ενέργεια σώματος 2 κιλών με ταχύτητα 3 m/s»',
   'Also “the average of 12, 15 and 18”, “is 97 prime?”, “the molar mass of water”, “today’s date”': 'Και «ο μέσος όρος των 12, 15 και 18», «είναι πρώτος το 97;», «η μοριακή μάζα του νερού», «η ημερομηνία»',
   'Lumina, draw a histogram of the marks 12, 15, 15, 18, 20, 9, 14': 'Λουμίνα, σχεδίασε ιστόγραμμα των βαθμών 12, 15, 15, 18, 20, 9, 14',
+  'Lumina, draw a binary search tree with 50, 30, 70, 20, 40': 'Λουμίνα, σχεδίασε ένα δυαδικό δέντρο αναζήτησης με τις τιμές 50, 30, 70, 20, 40',
+  'Also a linked list with 5, 8, 12. Then “add 60”, “delete 30”, “add 10 between 8 and 12”': 'Και «συνδεδεμένη λίστα με 5, 8, 12». Μετά «πρόσθεσε το 60», «διάγραψε το 30», «βάλε το 10 ανάμεσα στο 8 και στο 12»',
   'Also “a box plot” or “a frequency table” of any numbers. Then “add 17”, “make the class width 3”': 'Και «θηκόγραμμα» ή «πίνακα συχνοτήτων» για όποιους αριθμούς θέλετε. Μετά «πρόσθεσε το 17», «κάνε το πλάτος 3»',
   'Lumina, draw a body on an inclined plane of 30 degrees': 'Λουμίνα, σχεδίασε σώμα σε κεκλιμένο επίπεδο 30 μοιρών',
   'Its forces, the components of the weight and the acceleration, with sliders. Then “add friction 0.4”, “make the angle 45”': 'Οι δυνάμεις, οι συνιστώσες του βάρους και η επιτάχυνση, με ρυθμιστές. Μετά «πρόσθεσε τριβή 0,4», «κάνε τη γωνία 45»',

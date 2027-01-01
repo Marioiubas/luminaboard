@@ -225,3 +225,32 @@ test('an exercise of informatics is solved with a program, one of physics is not
   assert.ok(solvedByProgram('Να διαβάζει έναν αριθμό και να εμφανίζει το διπλάσιό του', room()));
   assert.ok(!solvedByProgram('Σώμα μάζας 2 kg κινείται με ταχύτητα 3 m/s', room('', 'Φυσική')));
 });
+
+test('the theory, the checks and the structures of Γ΄ Λυκείου are written at once', () => {
+  const text = (s: string) => String(say(s)?.text ?? say(s)?.reply ?? '');
+  assert.match(text('γράψε έλεγχο εγκυρότητας για βαθμό από 0 έως 20'), /^Αρχή_επανάληψης\n.*\n\s+Διάβασε βαθμός\nΜέχρις_ότου βαθμός >= 0 και βαθμός <= 20$/);
+  assert.match(text('γράψε έλεγχο εγκυρότητας για θετικό αριθμό'), /Μέχρις_ότου x > 0$/);
+  // Counted as the loop itself counts.
+  for (const [from, to, by] of [[1, 10, 3], [1, 10, 1], [10, 1, -2], [5, 1, 1], [0, 20, 5], [3, 3, 2], [-4, 4, 4]]) {
+    let n = 0;
+    for (let i = from; by > 0 ? i <= to : i >= to; i += by) n += 1;
+    assert.match(text(`πόσες φορές εκτελείται η Για i από ${from} μέχρι ${to} με βήμα ${by}`), n ? new RegExp(`^${n} φορ`) : /^Καμία φορά/, `${from} ${to} ${by}`);
+  }
+  for (const [s, want] of [
+    ['γράψε την ώθηση σε στοίβα', /^Αλγόριθμος Ώθηση[^]*top ← top \+ 1\n\s+Στοίβα\[top\] ← x/], ['γράψε τη διαδικασία απώθησης από στοίβα', /x ← Στοίβα\[top\]\n\s+top ← top - 1/],
+    ['γράψε την εισαγωγή σε ουρά', /rear ← rear \+ 1/], ['γράψε την εξαγωγή στοιχείου από ουρά', /front ← front \+ 1/], ['γράψε τον αλγόριθμο ταξινόμησης ευθείας ανταλλαγής', /Φυσαλίδα/],
+    ['γράψε τις διαφορές συνάρτησης και διαδικασίας', /^Συνάρτηση και διαδικασία/], ['γράψε τη διαφορά μεταξύ δυναμικών και στατικών δομών', /^Στατικές και δυναμικές/], ['γράψε τα μειονεκτήματα των πινάκων', /^Μειονεκτήματα/],
+    ['γράψε τι είναι το δυαδικό δέντρο αναζήτησης', /αριστερά είναι οι μικρότερες/], ['γράψε τι είναι η συνδεδεμένη λίστα', /δείκτη/],
+  ] as const) assert.match(text(s), want, s);
+  // In another lesson these are words like any other.
+  const other = (s: string) => instantAction(s, room('', 'Φυσική')).action as VoiceAction | null;
+  for (const s of ['γράψε έλεγχο εγκυρότητας για βαθμό από 0 έως 20', 'γράψε τι είναι το δέντρο', 'γράψε τι είναι η λίστα']) assert.ok(!/Μέχρις|κόμβο/.test(String(other(s)?.text ?? '')), s);
+});
+
+test('an array of two dimensions and a truth table, as they were said', () => {
+  const spec = (s: string) => (say(s)?.diagram as { spec?: { title?: string; columns?: string[]; head?: string[]; rows?: string[][] } } | undefined)?.spec;
+  for (const s of ['σχεδίασε έναν δισδιάστατο πίνακα με τις τιμές 1,2,3 και 4,5,6', 'σχεδίασε έναν δισδιάστατο πίνακα με πρώτη γραμμή 1, 2, 3 και δεύτερη γραμμή 4, 5, 6']) assert.deepEqual(spec(s)?.rows, [['1', '1', '2', '3'], ['2', '4', '5', '6']], s);
+  assert.equal(spec('σχεδίασε έναν πίνακα 3 επί 4')?.title, 'Πίνακας Α[3, 4]');
+  assert.deepEqual(spec('κάνε τον πίνακα αληθείας του ΚΑΙ και του Ή')?.rows, [['Αληθής', 'Αληθής', 'Αληθής', 'Αληθής'], ['Αληθής', 'Ψευδής', 'Ψευδής', 'Αληθής'], ['Ψευδής', 'Αληθής', 'Ψευδής', 'Αληθής'], ['Ψευδής', 'Ψευδής', 'Ψευδής', 'Ψευδής']]);
+  assert.deepEqual(spec('κάνε τον πίνακα αληθείας του ΟΧΙ')?.rows, [['Αληθής', 'Ψευδής'], ['Ψευδής', 'Αληθής']]);
+});

@@ -328,6 +328,8 @@ export const DIAGRAM_PRESETS: DiagramPreset[] = [
   { id: 'earth-layers', name: { en: 'Inside the Earth', el: 'Το εσωτερικό της Γης' }, keys: [], spec: () => ({ type: 'model', kind: 'earthlayers' }) },
   { id: 'disc', name: { en: 'Circle with its area', el: 'Κύκλος με το εμβαδόν του' }, keys: [], spec: () => ({ type: 'figure', kind: 'disc', a: 4 }) },
   { id: 'box-plot', name: { en: 'Box plot', el: 'Θηκόγραμμα' }, keys: [], spec: () => ({ type: 'stats', kind: 'box', data: [8, 10, 11, 12, 14, 15, 15, 17, 19] }) },
+  { id: 'linked-list', name: { en: 'Linked list', el: 'Συνδεδεμένη λίστα' }, keys: [], spec: () => ({ type: 'nodes', kind: 'list', data: ['5', '8', '12', '20'] }) },
+  { id: 'search-tree', name: { en: 'Binary search tree', el: 'Δυαδικό δένδρο αναζήτησης' }, keys: [], spec: () => ({ type: 'nodes', kind: 'searchtree', data: ['50', '30', '70', '20', '40', '60', '80'] }) },
   { id: 'histogram', name: { en: 'Histogram', el: 'Ιστόγραμμα' }, keys: [], spec: () => ({ type: 'stats', kind: 'histogram', data: [8, 10, 11, 12, 13, 14, 14, 15, 15, 16, 17, 19] }) },
   {
     id: 'flow-sign',

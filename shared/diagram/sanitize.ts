@@ -287,6 +287,7 @@ export function sanitizeDiagramSpec(input: unknown): DiagramSpec | null {
     case 'figure':
     case 'model':
     case 'stats':
+    case 'nodes':
       return sanitizeExact(o, title);
     default:
       return sanitizeOrganised(o, title);
