@@ -128,3 +128,4 @@ To change a prompt:
 | `program@2027-01-01.2` | A whole program with a function as an example, π as 3.14, marks out of 20 with 10 as the pass mark: live, a program with a function was refused (ΚΑΛΕΣΕ in an expression), and «πάνω από τη βάση» meant 50. |
 | `program@2027-01-01.1` | A whole ΓΛΩΣΣΑ program as an example; the greatest and least start from the first value read; the value that ends the input is never counted. |
 | `program@2026-12-31.1` | Programs for the board in ψευδογλώσσα, ΓΛΩΣΣΑ or Python. The first two are run by the app, and written once more with the error when they stop. |
+| `notes@2027-01-01.1` | A Greek informatics class is told the words of its school book for the topic («ώθηση», «απώθηση», «υποχείλιση», not push, pop, underflow); the same list goes with spoken commands, live notes and programs. Live, a page on the stack had only the English words. |
