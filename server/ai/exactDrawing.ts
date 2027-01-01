@@ -7,6 +7,7 @@ import { changedField, fieldFrom, refractionFrom } from './exactFields';
 import { changedFigure, figureFrom } from './exactShapes';
 import { changedModel, modelFrom } from './exactModels';
 import { changedStats, statsFrom } from './exactStats';
+import { changedNodes, nodesFrom } from './exactNodes';
 import { changedTriangle, triangleFrom } from './exactTriangle';
 import { VERB, clean, leaves } from './exactWords';
 
@@ -200,7 +201,7 @@ export function exactDrawing(raw: string): ExactSpec | null {
   // «Σχεδίασε και έναν κύβο με ακμή 3 δίπλα»: a new one finds its own free place, so where it goes says nothing about it.
   const said = nameless(raw).trim().replace(/\s+(?:δίπλα|διπλα|beside it|next to it)(?:\s+(?:του|της))?\s*[.!;?]?$/iu, '').replace(/^(\p{L}+\s+)?(?:και|also)\s+(?=(?:έναν?|μί?ια?|μια|τον|την?|το|τους|τις|τα|an?|the)\s)/iu, '$1');
   const t = clean(said).replace(VERB, '').replace(/(?: (?:στον πινακα|στη διαφανεια|on the board|on the slide))+$/, '');
-  const numbers = statsFrom(said);
+  const numbers = statsFrom(said) ?? nodesFrom(said);
   if (numbers) return numbers;
   if (!t || t.split(' ').length > 26) return null;
   return triangleFrom(said) ?? conicFrom(said) ?? chanceTreeFrom(t) ?? lensFrom(t) ?? mirrorFrom(t) ?? pulleyFrom(t) ?? circularFrom(t) ?? refractionFrom(t) ?? fieldFrom(t) ?? modelFrom(t) ?? figureFrom(t) ?? circleFrom(t) ?? vectorsFrom(t) ?? atomFrom(t) ?? moleculeFrom(t);
@@ -217,6 +218,8 @@ export const asksExactDrawing = (raw: string) => {
   if (spec?.type === 'circular' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/ταχυτητ|επιταχυνσ|δυναμ|κεντρομολ|διανυσμ|velocity|acceleration|force|centripetal|vector/.test(t)) return null;
   if (spec?.type === 'refraction' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/\d|αερ|νερ|γυαλ|διαμαντ|λαδι|air|water|glass|diamond|oil/.test(t)) return null;
   if (spec?.type === 'model' && spec.kind === 'slope' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb) && !/δυναμ|βαρ(?:οσ|ουσ)|συνιστωσ|force|weight|component/.test(t)) return null;
+  // «Γράψε μια λίστα με τα στοιχεία 3, 7, 9» is a list of numbers; one of nodes, or one that is drawn, is the structure.
+  if (spec?.type === 'nodes' && spec.kind === 'list' && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb)) return /συνδεδεμ|linked/.test(t) && !/γραψ|write/.test(verb) ? spec : null;
   // These two are experiments too: only a word for drawing makes them a drawing.
   if (spec?.type === 'model' && (spec.kind === 'standing' || spec.kind === 'market' || spec.kind === 'dna') && !/σχεδι|ζωγραφ|φτιαξ|draw|sketch/.test(verb)) return null;
   return spec && (!/γραψ|write/.test(verb) || (spec.type === 'molecule' && MOLECULE_SAID.test(t))) ? spec : null;
@@ -239,12 +242,12 @@ const CHANGE = /(?<!\p{L})(?:αλλαξε|αλλαξεισ|μετατρεψε|κ
 /** «κάνε το χλώριο», «δείξε όλα τα άτομα», "make the angle 120 degrees": the same drawing with that changed; null when the words ask for more. */
 export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | null {
   // These keep what was not mentioned: «τα ύψη του τριγώνου» are drawn in the triangle that is there.
-  const kept = previous.type === 'stats' ? changedStats(previous, said) : previous.type === 'triangle' ? changedTriangle(previous, said) : previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' ? changedPhysics(previous, said) : previous.type === 'refraction' || previous.type === 'field' ? changedField(previous, said) : previous.type === 'figure' ? changedFigure(previous, said) : previous.type === 'model' ? changedModel(previous, said) : null;
+  const kept = previous.type === 'nodes' ? changedNodes(previous, said) : previous.type === 'stats' ? changedStats(previous, said) : previous.type === 'triangle' ? changedTriangle(previous, said) : previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' ? changedPhysics(previous, said) : previous.type === 'refraction' || previous.type === 'field' ? changedField(previous, said) : previous.type === 'figure' ? changedFigure(previous, said) : previous.type === 'model' ? changedModel(previous, said) : null;
   if (kept) return kept;
   const again = exactDrawing(said);
   if (again) return again;
   if (previous.type === 'conic' || previous.type === 'lens' || previous.type === 'tree') return changedMore(previous, said);
-  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure' || previous.type === 'model' || previous.type === 'stats') return null;
+  if (previous.type === 'triangle' || previous.type === 'mirror' || previous.type === 'circular' || previous.type === 'pulley' || previous.type === 'refraction' || previous.type === 'field' || previous.type === 'figure' || previous.type === 'model' || previous.type === 'stats' || previous.type === 'nodes') return null;
   const t = clean(said);
   const only = (rest: string, ...known: RegExp[]) => !leaves(rest, CHANGE, ...known).length;
   const has = (re: RegExp) => { re.lastIndex = 0; const ok = re.test(t); re.lastIndex = 0; return ok; };
@@ -269,12 +272,12 @@ export function changedDrawing(previous: ExactSpec, said: string): ExactSpec | n
 /** Any word about names, blanks or numbers: only then may a drawing come without its names. */
 export const mentionsNames = (text: string): boolean => /ονομ|ετικετ|κενα|κρυ[βμφψ]|συμπληρ|αριθμ|κουιζ|label|names?(?!\p{L})|blank|hid|fill|number|quiz/u.test(foldGreek(text));
 
-const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model', 'stats']);
+const MOVED = new Set<ExactSpec['type']>(['conic', 'lens', 'tree', 'triangle', 'mirror', 'circular', 'pulley', 'refraction', 'field', 'figure', 'model', 'stats', 'nodes']);
 
 /** The same as an instant rule: it must begin by asking for a change, and leave the drawing of the same kind. */
 export const changesExactDrawing = (previous: ExactSpec, raw: string): boolean => {
   const t = clean(raw).replace(/^(?:(?:lumina|λουμινα|παρακαλω|please|τωρα|now|και|and) )+/, '');
-  const moves = MOVED.has(previous.type) ? `βαλε|φερε|πηγαινε|μετακινησε|put|set|move|${previous.type === 'model' ? `αυξησε|μειωσε|ανεβασε|κατεβασε|increase|decrease|raise|lower|${previous.kind === 'slope' ? 'προσθεσε|βγαλε|αφαιρεσε|add|remove|take out|' : ''}` : previous.type === 'stats' ? 'προσθεσε|βγαλε|αφαιρεσε|σβησε|διωξε|add|remove|delete|drop|take out|include|' : ''}` : '';
+  const moves = MOVED.has(previous.type) ? `βαλε|φερε|πηγαινε|μετακινησε|put|set|move|${previous.type === 'model' ? `αυξησε|μειωσε|ανεβασε|κατεβασε|increase|decrease|raise|lower|${previous.kind === 'slope' ? 'προσθεσε|βγαλε|αφαιρεσε|add|remove|take out|' : ''}` : previous.type === 'nodes' ? 'προσθεσε|προσθηκη|εισαγωγη|εισηγαγε|εισαγαγε|βγαλε|αφαιρεσε|σβησε|διαγραψε|διεγραψε|διαγραφη|insert|add|remove|delete|' : previous.type === 'stats' ? 'προσθεσε|βγαλε|αφαιρεσε|σβησε|διωξε|add|remove|delete|drop|take out|include|' : ''}` : '';
   if (!new RegExp(`^(?:(?:μπορεισ να|can you) )?(?:${moves}κανε(?:ισ)?|αλλαξε(?:ισ)?|μετατρεψε(?:ισ)?|δειξε|make|change|turn|show) `).test(t)) return false;
   return changedDrawing(previous, raw)?.type === previous.type;
 };

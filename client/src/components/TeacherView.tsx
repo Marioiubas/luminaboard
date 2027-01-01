@@ -3056,7 +3056,8 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const nextTo = (w: number, h: number) => { const at = lineAt(w + 40, h), b = by && getElementBounds(by); return at && b && at.x >= b.x + b.w ? { x: at.x + 40, y: at.y } : at; };
           // With nothing said about its place it starts at the left: its table of values and what it shows have the other half.
           const free_ = !a.near && !a.position && !labCards.length && !overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
-          const open_ = (w: number, h: number) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true), left_ = free_ ? place((w, h) => { const at = open_(w, h); return at && at.x < 200 ? at : null; }) : null;
+          // Under an exercise, with a clear gap after its last line.
+          const open_ = (w: number, h: number) => { const at = findOpenSpot(onSlide(), w, h + 24, { x: 60, y: 84 }, true); return at && at.y > 84 ? { x: at.x, y: at.y + 24 } : at; }, left_ = free_ ? place((w, h) => { const at = open_(w, h); return at && at.x < 200 ? at : null; }) : null;
           const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? (by ? place(nextTo) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null);
           const spot = here_ ?? place((w, h) => findOpenSpot([], w, h, { x: 60, y: 84 }, true)) ?? { px: 18, at: { x: 60, y: 60 } };
           const dark = currentPage?.background === 'chalkboard';

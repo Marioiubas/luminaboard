@@ -6,7 +6,7 @@ import { slideWords } from './boardWriter';
 import { fields, list, text } from './jsonSchema';
 import { organiseStep } from './organiseStep';
 import { runConfiguredJsonAI } from './providerRunner';
-import { commandForm, everyReady, readInArray, readyProgram, written, type ProgramForm } from './readyPrograms';
+import { commandForm, everyReady, readInArray, readyProgram, validCheck, written, type ProgramForm } from './readyPrograms';
 import { foldedWithDigits } from './spokenNumbers';
 import { foldGreek } from './voiceRulesEl';
 import { commandInWords, commandOf, exampleOf, valueOfWords } from './programWords';
@@ -159,6 +159,20 @@ FACTS.push(
   [/^(?:τα )?(?:4 )?πλεονεκτηματα (?:του )?τμηματικου προγραμματισμου$/, 'Πλεονεκτήματα του τμηματικού προγραμματισμού\n• Ο αλγόριθμος και το πρόγραμμα αναπτύσσονται πιο εύκολα\n• Το πρόγραμμα κατανοείται και διορθώνεται πιο εύκολα\n• Χρειάζεται λιγότερος χρόνος και κόπος για τη συγγραφή του\n• Τα υποπρογράμματα χρησιμοποιούνται και σε άλλα προγράμματα'],
 );
 
+/** «Τις διαφορές Χ και Υ», in every way the two are joined. */
+const differ = (a: string, b: string) => new RegExp(`^(?:τη |την |τισ )?(?:διαφορα|διαφορεσ|συγκριση) (?:αναμεσα |μεταξυ )?(?:(?:στη|στην|στισ|τησ|των|μιασ) )?(?:(?:${a}) (?:και|με|απο) (?:(?:στη|στην|στισ|τη|την|τισ|τησ|των|μια|μιασ) )?(?:${b})|(?:${b}) (?:και|με|απο) (?:(?:στη|στην|στισ|τη|την|τισ|τησ|των|μια|μιασ) )?(?:${a}))$`);
+/** The theory of Γ΄ Λυκείου that is asked for by name, in our own words. */
+FACTS.push(
+  [differ('συναρτησ(?:η|ησ|εισ|εων)', 'διαδικασι(?:α|ασ|εσ|ων)'), 'Συνάρτηση και διαδικασία\n• Συνάρτηση: επιστρέφει μία μόνο τιμή, με το όνομά της. Καλείται μέσα σε έκφραση: y ← Εμβαδόν(x)\n• Διαδικασία: κάνει οποιαδήποτε εργασία και επιστρέφει καμία, μία ή περισσότερες τιμές με τις παραμέτρους της. Καλείται με την ΚΑΛΕΣΕ.'],
+  [differ('πραγματικ(?:εσ|ων)(?: παραμετρ(?:ουσ|ων|οι))?', 'τυπικ(?:εσ|ων)(?: παραμετρ(?:ουσ|ων|οι))?'), 'Τυπικές και πραγματικές παράμετροι\n• Τυπικές: όσες γράφονται στη δήλωση του υποπρογράμματος\n• Πραγματικές: όσες γράφονται στην κλήση του\n• Έχουν ίδιο πλήθος, ίδια σειρά και αντίστοιχα ίδιο τύπο. Τα ονόματα μπορεί να διαφέρουν.'],
+  [/^(?:τουσ )?κανονεσ (?:για τισ |των |για τη λιστα )?παραμετρων?(?:ουσ)?$/, 'Κανόνες για τις παραμέτρους\n• Ίδιο πλήθος τυπικών και πραγματικών\n• Κάθε πραγματική αντιστοιχεί στην τυπική που έχει την ίδια θέση\n• Οι δύο αντίστοιχες έχουν τον ίδιο τύπο'],
+  [differ('στατικ(?:εσ|ων)(?: δομ(?:εσ|ων))?(?: δεδομενων)?', 'δυναμικ(?:εσ|ων)(?: δομ(?:εσ|ων))?(?: δεδομενων)?'), 'Στατικές και δυναμικές δομές\n• Στατικές: το μέγεθος ορίζεται από την αρχή και δεν αλλάζει. Τα στοιχεία είναι σε συνεχόμενες θέσεις μνήμης, π.χ. πίνακας.\n• Δυναμικές: το μέγεθος αλλάζει όσο εκτελείται το πρόγραμμα. Οι θέσεις μνήμης δεν είναι απαραίτητα συνεχόμενες, π.χ. συνδεδεμένη λίστα.'],
+  [/^(?:τα )?(?:2 |δυο )?μειονεκτηματα (?:(?:απο τη|τησ) χρησησ? )?(?:των )?πινακων$/, 'Μειονεκτήματα των πινάκων\n• Δεσμεύουν μνήμη για όλα τα στοιχεία τους, από την αρχή ως το τέλος του προγράμματος\n• Έχουν σταθερό μέγεθος, που πρέπει να οριστεί από πριν'],
+  [/^(?:τισ )?(?:5 )?(?:τυπικεσ |βασικεσ |συνηθισμενεσ )?(?:επεξεργασιεσ|λειτουργιεσ|πραξεισ) (?:των |σε |στουσ |του )?πινακ(?:ων|εσ|α)$/, 'Τυπικές επεξεργασίες πινάκων\n• Υπολογισμός αθροισμάτων\n• Εύρεση μέγιστου ή ελάχιστου\n• Ταξινόμηση\n• Αναζήτηση\n• Συγχώνευση δύο πινάκων'],
+  [/^(?:τα )?(?:3 )?(?:ειδη|κατηγοριεσ) (?:των )?(?:λαθων|σφαλματων) (?:σε |ενοσ |του |στον? |τησ |στα |των )?(?:προγραμμα(?:τοσ|τα|των)?|προγραμματισμου?|κωδικα)$/, 'Είδη λαθών\n• Συντακτικά: παραβιάζουν τους κανόνες της γλώσσας. Τα βρίσκει ο μεταγλωττιστής.\n• Κατά την εκτέλεση: σταματούν το πρόγραμμα όσο τρέχει, π.χ. διαίρεση με το 0.\n• Λογικά: το πρόγραμμα τρέχει, αλλά βγάζει λάθος αποτέλεσμα.'],
+  [/^(?:τισ |τα )?(?:3 )?(?:ιδιοτητεσ|χαρακτηριστικα) (?:των |ενοσ |του )?υποπρογραμματ(?:ων|οσ)$/, 'Ιδιότητες των υποπρογραμμάτων\n• Έχει μία είσοδο και μία έξοδο\n• Είναι ανεξάρτητο από τα άλλα\n• Δεν είναι πολύ μεγάλο: κάνει μία εργασία'],
+);
+
 /** «Γράψε τι είναι η μεταβλητή», «γράψε τον ορισμό του προβλήματος»: one sentence each, in our own words. */
 const DEFINED: Array<[RegExp, string]> = [
   [/^αλγοριθμ(?:ου|οσ)$/, 'Αλγόριθμος: μια πεπερασμένη σειρά ενεργειών, αυστηρά καθορισμένων και εκτελέσιμων σε πεπερασμένο χρόνο, που στοχεύουν στην επίλυση ενός προβλήματος.'],
@@ -172,6 +186,14 @@ const DEFINED: Array<[RegExp, string]> = [
   [/^στοιβα(?:σ)?$/, 'Στοίβα: μια δομή όπου βγαίνει πρώτο το στοιχείο που μπήκε τελευταίο (LIFO). Ώθηση και απώθηση γίνονται στην κορυφή.'],
   [/^ουρα(?:σ)?$/, 'Ουρά: μια δομή όπου βγαίνει πρώτο το στοιχείο που μπήκε πρώτο (FIFO). Εισαγωγή στο πίσω άκρο, εξαγωγή από το μπροστινό.'],
   [/^υποπρογραμμα(?:τοσ)?$/, 'Υποπρόγραμμα: ένα τμήμα προγράμματος με δικό του όνομα, που κάνει μία συγκεκριμένη εργασία και καλείται όσες φορές χρειάζεται.'],
+  [/^(?:απλα |διπλα )?(?:συνδεδεμενη(?:σ)? )?λιστα(?:σ)?$/, 'Συνδεδεμένη λίστα: μια δυναμική δομή από κόμβους. Κάθε κόμβος έχει τα δεδομένα του και έναν δείκτη που δείχνει στον επόμενο.'],
+  [/^(?:απλα )?κομβο(?:σ|υ)$/, 'Κόμβος: ένα στοιχείο της δομής. Έχει τα δεδομένα του και έναν ή περισσότερους δείκτες προς άλλους κόμβους.'],
+  [/^δεν[δτ]ρο(?:υ)?$/, 'Δένδρο: μια δομή από κόμβους και ακμές, με έναν αρχικό κόμβο, τη ρίζα. Από τη ρίζα υπάρχει ένας μόνο δρόμος προς κάθε άλλον κόμβο.'],
+  [/^δυαδικο(?:υ)? δεν[δτ]ρο(?:υ)?$/, 'Δυαδικό δένδρο: ένα δένδρο όπου κάθε κόμβος έχει το πολύ δύο παιδιά, το αριστερό και το δεξί.'],
+  [/^(?:δυαδικο(?:υ)? δεν[δτ]ρο(?:υ)? αναζητησησ)$/, 'Δυαδικό δένδρο αναζήτησης: ένα δυαδικό δένδρο όπου, για κάθε κόμβο, αριστερά είναι οι μικρότερες τιμές και δεξιά οι μεγαλύτερες.'],
+  [/^(?:γραφο(?:σ|υ)|γραφημα(?:τοσ)?)$/, 'Γράφος: μια δομή από κόμβους και ακμές που τους συνδέουν. Κάθε κόμβος μπορεί να συνδέεται με οποιονδήποτε άλλο.'],
+  [/^διαδικασια(?:σ)?$/, 'Διαδικασία: ένα υποπρόγραμμα που κάνει οποιαδήποτε εργασία. Καλείται με την ΚΑΛΕΣΕ και επιστρέφει τιμές με τις παραμέτρους του.'],
+  [/^παραμετρο(?:σ|υ)$/, 'Παράμετρος: μια μεταβλητή με την οποία περνά τιμή από ένα τμήμα προγράμματος σε ένα άλλο.'],
   [/^(?:ατερμων(?:οσ)?|ατερμονοσ) βροχο(?:σ|υ)$/, 'Ατέρμων βρόχος: μια επανάληψη που δεν τελειώνει ποτέ, γιατί η συνθήκη της δεν γίνεται ποτέ αυτή που τη σταματά.'],
   [/^δομημενο(?:σ|υ) προγραμματισμο(?:σ|υ)$/, 'Δομημένος προγραμματισμός: κάθε πρόγραμμα γράφεται μόνο με τρεις δομές, την ακολουθία, την επιλογή και την επανάληψη.'],
 ];
@@ -186,10 +208,37 @@ function inForm(here: TextElement, form: ProgramForm, raw: string): VoiceAction 
 
 const DIFFER = /^(?:τη |την |τισ )?(?:διαφορα|διαφορεσ|συγκριση) (?:αναμεσα (?:στο|στη|στην) |μεταξυ (?:τησ |του )?|τησ |του )?(?:εντολησ? |δομησ? )?(?:οσο) (?:και|με|απο) (?:(?:στο|στη|στην|τησ|του|τη|την|το) )?(?:εντολησ? |δομησ? )?(?:μεχρισ[ _]?οτου)$/;
 
+/** «Η Για i από 1 μέχρι 10 με βήμα 3»: how many times it goes round, with no program needed. */
+function turnsOfFor(t: string): VoiceAction | null {
+  const N = '((?:μειον |πλην |-)?\\d+(?:\\.\\d+)?)', m = new RegExp(`(?:^| )(?:η |το |ο βροχοσ |ο |η εντολη |η επαναληψη )*για(?: ([a-zα-ω]))?(?: απο| =)? ${N} (?:μεχρι|εωσ|ωσ) ${N}(?: με[ _]?βημα ${N})?$`).exec(t);
+  if (!m || !TURNS.test(t)) return null;
+  const value = (s: string | undefined) => Number((s ?? '1').replace(/^(?:μειον|πλην) /, '-')), from = value(m[2]), to = value(m[3]), by = value(m[4]), v = m[1] ?? 'i';
+  if (!by) return { kind: 'answer', reply: from <= to ? 'Άπειρες φορές: με βήμα 0 η μεταβλητή δεν αλλάζει ποτέ.' : 'Καμία φορά: η αρχική τιμή είναι ήδη μεγαλύτερη από την τελική.' };
+  const n = Math.max(0, Math.floor((to - from) / by + 1e-9) + 1), at = (k: number) => String(Math.round((from + k * by) * 1e6) / 1e6);
+  if (!n) return { kind: 'answer', reply: `Καμία φορά: με ${by > 0 ? 'θετικό' : 'αρνητικό'} βήμα, η αρχική τιμή ${at(0)} είναι ήδη ${by > 0 ? 'μεγαλύτερη' : 'μικρότερη'} από την τελική.` };
+  const values = n <= 8 ? Array.from({ length: n }, (_, k) => at(k)).join(', ') : `${at(0)}, ${at(1)}, ${at(2)}, …, ${at(n - 1)}`;
+  return { kind: 'answer', reply: `${n} ${n === 1 ? 'φορά' : 'φορές'} (${v} = ${values})` };
+}
+
+/** «Τον πίνακα αληθείας του ΚΑΙ και του Ή»: of the operators named, or of all three. */
+function truthOfOperators(t: string, room: RoomState): VoiceAction | null {
+  const what = new RegExp(`^(?:σχεδιασ(?:ε|εισ)|${DO.slice(0, -1)})(?: (?:μου|μασ))? (?:τον |εναν? |τουσ )?πινακ(?:α|εσ) αληθειασ(?: (.+))?$`).exec(t);
+  if (!what) return null;
+  const of = ` ${what[1] ?? ''}`;
+  if (!/^(?: (?:του|των|τησ|για|τουσ|τα|τισ|τον|το|και|η|οχι|λογικ(?:ων|ουσ|εσ)|τελεστ(?:ων|εσ|η)|πραξ(?:εων|εισ|ησ)|συζευξησ?|διαζευξησ?|αρνησησ?|3))*$/.test(of)) return null;
+  const and = /(?:του|το|για|τελεστη|^) και(?= |$)|συζευξ/.test(of), or = / η(?= |$)|διαζευξ/.test(of), not = /οχι|αρνησ/.test(of), all = !and && !or && !not;
+  const T = 'Αληθής', F = 'Ψευδής', say = (b: boolean) => (b ? T : F), columns = [...(not && !and && !or ? ['Α'] : ['Α', 'Β']), ...(and || all ? ['Α ΚΑΙ Β'] : []), ...(or || all ? ['Α Ή Β'] : []), ...(not || all ? ['ΟΧΙ Α'] : [])];
+  const pairs = columns[1] === 'Β' ? [[true, true], [true, false], [false, true], [false, false]] : [[true, true], [false, true]];
+  const step = organiseStep({ kind: 'organise', layout: 'table', title: 'Πίνακας αληθείας', columns, rows: pairs.map(([a, b]) => columns.map((c) => say(c === 'Α' ? a : c === 'Β' ? b : c === 'ΟΧΙ Α' ? !a : c.includes('ΚΑΙ') ? a && b : a || b)).join(' | ')) }, room);
+  return step.kind === 'organise' ? step : null;
+}
+
 /** «Έναν πίνακα με πέντε θέσεις και τιμές 3, 8, 1», «δισδιάστατο πίνακα 3 επί 4»: cells with their places, not a chart. */
-function arrayCells(t: string, room: RoomState, informatics: boolean): VoiceAction | null {
+function arrayCells(whole: string, room: RoomState, informatics: boolean): VoiceAction | null {
+  // «1,2,3» without blanks is three numbers.
+  const t = whole.replace(/(?<![\d,.])-?\d+(?:,-?\d+){2,}(?![\d,.])/g, (s) => s.replace(/,/g, ' '));
   const m = new RegExp(`^(?:σχεδιασ(?:ε|εισ)|ζωγραφισε|${DO.slice(0, -1)})(?: (?:μου|μασ))? ?(?:εναν? |τον |ενα )?((?:μονοδιαστατο |δισδιαστατο )?πινακα(?: ακεραιων| αριθμων)?(?: ([a-zα-ω]))?) (.+)$`).exec(t);
-  const asArray = m && (/διαστατο|θεσ(?:εισ|εων|ησ)|στοιχεια/.test(t) || (informatics && /τιμεσ|αριθμουσ/.test(t)));
+  const asArray = m && (/διαστατο|θεσ(?:εισ|εων|ησ)|στοιχεια/.test(t) || (informatics && /τιμεσ|αριθμουσ|\d ?(?:επι|x|χ|×) ?\d/.test(t)));
   if (!m || !asArray || /αληθειασ|στηλεσ .*(?:και|με) .*[α-ω]{4} |συγκρι|πλεονεκτ/.test(t)) return null;
   const name = (m[2] ?? 'α').toUpperCase(), dims = /(\d+) ?(?:επι|x|χ|×) ?(\d+)/.exec(m[3]) ?? /(\d+) γραμμεσ και (\d+) στηλεσ/.exec(m[3]);
   const columns = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
@@ -197,6 +246,13 @@ function arrayCells(t: string, room: RoomState, informatics: boolean): VoiceActi
     const [r, c] = [Number(dims[1]), Number(dims[2])], values = m[3].slice(dims.index + dims[0].length).match(/-?\d+(?:\.\d+)?/g) ?? [];
     if (!r || !c || r > 10 || c > 7 || (values.length && values.length !== r * c)) return null;
     const step = organiseStep({ kind: 'organise', layout: 'table', title: `Πίνακας ${name}[${r}, ${c}]`, columns: ['', ...columns(c)], rows: Array.from({ length: r }, (_, i) => [String(i + 1), ...Array.from({ length: c }, (_, k) => values[i * c + k] ?? ' ')].join(' | ')) }, room);
+    return step.kind === 'organise' ? step : null;
+  }
+  // «Δισδιάστατο πίνακα με τιμές 1, 2, 3 και 4, 5, 6»: each group is a row.
+  if (/δισδιαστατο/.test(t)) {
+    const rows = m[3].replace(/^.*?(?=-?\d)/, '').split(/ (?:και(?: (?:στη|στην|η))?(?: (?:δευτερη|τριτη|τεταρτη|επομενη) γραμμη)?) /).map((g) => g.split(/[ ,]+/));
+    if (rows.length < 2 || rows.length > 10 || rows[0].length < 2 || rows[0].length > 7 || rows.some((g) => g.length !== rows[0].length || g.some((v) => !/^-?\d+(?:\.\d+)?$/.test(v)))) return null;
+    const step = organiseStep({ kind: 'organise', layout: 'table', title: `Πίνακας ${name}[${rows.length}, ${rows[0].length}]`, columns: ['', ...columns(rows[0].length)], rows: rows.map((g, i) => [String(i + 1), ...g].join(' | ')) }, room);
     return step.kind === 'organise' ? step : null;
   }
   const size = /(\d+) (?:θεσ(?:εισ|εων)|στοιχεια(?! \d))/.exec(m[3]), rest = size ? m[3].slice(0, size.index) + m[3].slice(size.index + size[0].length) : m[3];
@@ -264,19 +320,32 @@ function codeAsSaid(raw: string): VoiceAction | null {
   return { kind: 'write_on_board', text: tidyProgram(m, 'python'), code: 'python' };
 }
 
+/** «Γράψε Άσκηση: να γραφεί αλγόριθμος που …»: the words of an exercise, for the class to solve. */
+function exerciseAsSaid(raw: string): VoiceAction | null {
+  const line = raw.trim().replace(/\s+/g, ' '), m = /^(?:γραψε|βαλε|σημειωσε) (?:(?:μου|μασ) )?((?:την )?ασκηση( \d+)?[ :.,]*)?(?=να (?:γραφει|γραψετε|αναπτυχθει|αναπτυξετε|υλοποιηθει|υλοποιησετε|δοθει|σχεδιαστει|σχεδιασετε|κατασκευαστει|κατασκευασετε|διατυπωθει|διατυπωσετε|μετατραπει|μετατρεψετε|συμπληρωθει|συμπληρωσετε) (?:\S+ ){2})/.exec(foldGreek(line));
+  if (!m) return null;
+  const words = line.slice(m[0].length);
+  return { kind: 'write_on_board', text: m[1] ? `Άσκηση${m[2] ?? ''}: ${words}` : words[0].toLocaleUpperCase('el') + words.slice(1) };
+}
+
+/** «Μια συνάρτηση που …», «μια διαδικασία για …»: a program that has it and uses it. */
+const PART = new RegExp(`^${DO}(?:μια |τη |την |ενα |το )?(?:απλη |απλο |μικρη )?(?:συναρτηση|διαδικασια|υποπρογραμμα) (?:(?:σε|στη) \\S+ )?(?:που|η οποια|το οποιο|για να|για τον|για το|για τη|για την|ωστε) `);
+
 /** What informatics needs at once. Null: it is something else, or needs the planner. */
 export function programRule(raw: string, room: RoomState, pointed: Pointed = {}): VoiceAction | null {
-  const typed = codeAsSaid(raw);
+  const typed = codeAsSaid(raw) ?? exerciseAsSaid(raw);
   if (typed) return typed;
   const t = said(raw);
   if (!/[α-ω]/.test(t) && !/ (?:div|mod) /.test(t)) return null;
   const sum = divMod(t);
   if (sum) return sum;
+  const counted = turnsOfFor(t);
+  if (counted) return counted;
   // The open ΓΛΩΣΣΑ workbench has a program of its own to run.
   const about = pointed.lab ? undefined : pileMoves(t, room, pointed) ?? aboutProgram(t, room, pointed, raw);
   if (about) return about;
   const informatics = isInformatics(room) || Boolean(programOnSlide(room, pointed));
-  const cells = arrayCells(t, room, informatics) ?? pile(t, room) ?? (informatics ? commandInWords(raw, true) ?? valueOfWords(raw) : null);
+  const cells = (informatics ? truthOfOperators(t, room) : null) ?? arrayCells(t, room, informatics) ?? pile(t, room) ?? (informatics ? commandInWords(raw, true) ?? valueOfWords(raw) : null);
   if (cells) return cells;
   const verb = VERB.exec(t);
   if (!verb) return null;
@@ -301,14 +370,17 @@ export function programRule(raw: string, room: RoomState, pointed: Pointed = {})
     const syntax = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((e): e is TextElement => e.kind === 'text' && e.code === 'glossa' && !isProgram(e.text)).pop();
     const bare = syntax && /^(?:ενα )?(?:απλο |μικρο )?παραδειγμα(?: απο κατω| διπλα| κατω)?$/.test(what), topic = exampleOf(bare ? `παραδειγμα με ${commandOf(syntax.text)}` : what), example = topic ? readyProgram(topic, form ?? 'algorithm') : null;
     if (example) return { kind: 'write_on_board', text: example.text, code: example.code, ...(bare ? { near: syntax.id, side: /κατω$/.test(what) ? 'under' as const : 'beside' as const } : {}) };
-    if (/ (?:με|για) (?:τη |την |το )?(?:χρηση |εντολη |δομη )?(?:τησ )?(?:μεχρισ|επιλεξε|διαδικασι|συναρτησ|στοιβα|ουρα|πινακ|εμφωλευμεν)| (?:διαδικασιασ|συναρτησησ)$/.test(what)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form ?? 'algorithm' };
+    if (/ (?:με|για) (?:τη |την |το )?(?:χρηση |εντολη |δομη )?(?:τησ )?(?:μεχρισ|επιλεξε|διαδικασι|συναρτησ|στοιβα|ουρα|πινακ|εμφωλευμεν)| (?:διαδικασιασ|συναρτησησ)$/.test(what)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form ?? (/διαδικασι|συναρτησ/.test(what) ? 'program' : 'algorithm') };
   }
+  if (informatics && !pointed.lab && PART.test(t)) return { kind: 'write_program', text: raw.trim().slice(0, 500), program: form === 'python' ? form : 'program' };
+  const check = informatics && form !== 'python' ? validCheck(what) : null;
+  if (check) return { kind: 'write_on_board', ...check };
   const shape = commandForm(what, form ?? 'algorithm', informatics);
   if (shape) return { kind: 'write_on_board', ...shape };
   const asked = ASKED.exec(t);
   if (!asked) {
     // «Γράψε την ταξινόμηση φυσαλίδας»: by its name, in a lesson of informatics or with the language said.
-    const ready = (informatics || form) && /φυσαλιδ|bubble|αναζητησ|επιλογησ|ευκλειδ|αντιμεταθεσ/.test(what) ? readyProgram(what, form ?? 'algorithm') : null;
+    const ready = (informatics || form) && /φυσαλιδ|bubble|αναζητησ|επιλογησ|ευκλειδ|αντιμεταθεσ|ανταλλαγησ|ωθησ|(?:εισαγωγη|εξαγωγη).* ουρα/.test(what) ? readyProgram(what, form ?? 'algorithm') : null;
     return ready ? { kind: 'write_on_board', text: ready.text, code: ready.code } : null;
   }
   const rest = t.slice(asked[0].length).trim(), noun = asked[1], theForm: ProgramForm = form ?? (noun === 'προγραμμα' ? 'program' : 'algorithm');

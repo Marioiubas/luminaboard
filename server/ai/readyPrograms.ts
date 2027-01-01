@@ -15,6 +15,8 @@ interface Ready {
   /** Whole arrays it is given and gives back («Δεδομένα // Α, Ν //»); in ΓΛΩΣΣΑ they are read and written one by one. */
   arrays?: { given: string; gives?: string; more?: string };
   python: string;
+  /** Written out whole in ΓΛΩΣΣΑ, where it needs more than the algorithm: with its own subprogram. */
+  program?: string;
 }
 
 /** In ΓΛΩΣΣΑ an array has a fixed size. */
@@ -27,6 +29,7 @@ export function written(p: Ready, form: ProgramForm): { text: string; code: Prog
     const given = a ? `Δεδομένα // ${a.given}, Ν${a.more ? `, ${a.more}` : ''} //\n` : '', gives = a?.gives ? `\nΑποτελέσματα // ${a.gives} //` : '';
     return { text: tidyProgram(`Αλγόριθμος ${p.name}\n${given}${p.body}${gives}\nΤέλος ${p.name}`, 'glossa'), code: 'glossa' };
   }
+  if (p.program) return { text: tidyProgram(p.program, 'glossa'), code: 'glossa' };
   const reads = a ? `Για i από 1 μέχρι ${SIZE}\nΔιάβασε ${a.given}[i]\nΤέλος_επανάληψης\n${a.more ? `Διάβασε ${a.more}\n` : ''}` : '';
   const gives = a?.gives ? `\nΓια i από 1 μέχρι ${SIZE}\nΓράψε ${a.gives}[i]\nΤέλος_επανάληψης` : '';
   const body = (reads + p.body + gives).replace(/Εμφάνισε/g, 'Γράψε').replace(/(?<![\p{L}_])Ν(?![\p{L}_])/gu, a ? String(SIZE) : 'Ν').split('\n').map(loud).join('\n');
@@ -140,6 +143,24 @@ const PRIME: Ready = {
   body: "Διάβασε x\nδιαιρέτες ← 0\nΓια i από 1 μέχρι x\nΑν x mod i = 0 τότε\nδιαιρέτες ← διαιρέτες + 1\nΤέλος_αν\nΤέλος_επανάληψης\nΑν διαιρέτες = 2 τότε\nΕμφάνισε 'Πρώτος'\nΑλλιώς\nΕμφάνισε 'Όχι πρώτος'\nΤέλος_αν",
   python: 'x = int(input())\ndivisors = 0\nfor i in range(1, x + 1):\n    if x % i == 0:\n        divisors = divisors + 1\nif divisors == 2:\n    print("Πρώτος")\nelse:\n    print("Όχι πρώτος")',
 };
+/** A stack or a queue in an array: one step of it, and in ΓΛΩΣΣΑ a program that calls it. */
+const pileStep = (name: string, array: string, more: string, body: string, program: string, python: string): Ready => ({ name, vars: {}, arrays: { given: array, more, gives: `${array}, ${more.replace(/, x$/, '')}` }, body, program, python });
+const PUSH = pileStep('Ώθηση', 'Στοίβα', 'top, x',
+  "Αν top < Ν τότε\ntop ← top + 1\nΣτοίβα[top] ← x\nΑλλιώς\nΕμφάνισε 'Υπερχείλιση'\nΤέλος_αν",
+  `ΠΡΟΓΡΑΜΜΑ Παράδειγμα\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Στοίβα[10], top, x\nΑΡΧΗ\ntop ← 0\nΔΙΑΒΑΣΕ x\nΚΑΛΕΣΕ Ώθηση(Στοίβα, top, x)\nΓΡΑΨΕ Στοίβα[top]\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\n\nΔΙΑΔΙΚΑΣΙΑ Ώθηση(Στοίβα, top, x)\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Στοίβα[10], top, x\nΑΡΧΗ\nΑΝ top < 10 ΤΟΤΕ\ntop ← top + 1\nΣτοίβα[top] ← x\nΑΛΛΙΩΣ\nΓΡΑΨΕ 'Υπερχείλιση'\nΤΕΛΟΣ_ΑΝ\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ`,
+  'stack = [5, 8]\nx = int(input())\nstack.append(x)\nprint(stack)');
+const POP = pileStep('Απώθηση', 'Στοίβα', 'top',
+  "Αν top > 0 τότε\nx ← Στοίβα[top]\ntop ← top - 1\nΕμφάνισε x\nΑλλιώς\nΕμφάνισε 'Υποχείλιση'\nΤέλος_αν",
+  `ΠΡΟΓΡΑΜΜΑ Παράδειγμα\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Στοίβα[10], top, x\nΑΡΧΗ\nΔΙΑΒΑΣΕ Στοίβα[1], Στοίβα[2]\ntop ← 2\nΚΑΛΕΣΕ Απώθηση(Στοίβα, top, x)\nΓΡΑΨΕ x\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\n\nΔΙΑΔΙΚΑΣΙΑ Απώθηση(Στοίβα, top, x)\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Στοίβα[10], top, x\nΑΡΧΗ\nΑΝ top > 0 ΤΟΤΕ\nx ← Στοίβα[top]\ntop ← top - 1\nΑΛΛΙΩΣ\nΓΡΑΨΕ 'Υποχείλιση'\nΤΕΛΟΣ_ΑΝ\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ`,
+  'stack = [5, 8]\nif len(stack) > 0:\n    x = stack.pop()\n    print(x)\nelse:\n    print("Υποχείλιση")');
+const ENQUEUE = pileStep('Εισαγωγή_σε_ουρά', 'Ουρά', 'front, rear, x',
+  "Αν rear < Ν τότε\nΑν front = 0 τότε\nfront ← 1\nΤέλος_αν\nrear ← rear + 1\nΟυρά[rear] ← x\nΑλλιώς\nΕμφάνισε 'Η ουρά είναι γεμάτη'\nΤέλος_αν",
+  `ΠΡΟΓΡΑΜΜΑ Παράδειγμα\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Ουρά[10], front, rear, x\nΑΡΧΗ\nfront ← 0\nrear ← 0\nΔΙΑΒΑΣΕ x\nΚΑΛΕΣΕ Εισαγωγή(Ουρά, front, rear, x)\nΓΡΑΨΕ Ουρά[front]\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\n\nΔΙΑΔΙΚΑΣΙΑ Εισαγωγή(Ουρά, front, rear, x)\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Ουρά[10], front, rear, x\nΑΡΧΗ\nΑΝ rear < 10 ΤΟΤΕ\nΑΝ front = 0 ΤΟΤΕ\nfront ← 1\nΤΕΛΟΣ_ΑΝ\nrear ← rear + 1\nΟυρά[rear] ← x\nΑΛΛΙΩΣ\nΓΡΑΨΕ 'Η ουρά είναι γεμάτη'\nΤΕΛΟΣ_ΑΝ\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ`,
+  'queue = [5, 8]\nx = int(input())\nqueue.append(x)\nprint(queue)');
+const DEQUEUE = pileStep('Εξαγωγή_από_ουρά', 'Ουρά', 'front, rear',
+  "Αν front > 0 τότε\nx ← Ουρά[front]\nΑν front = rear τότε\nfront ← 0\nrear ← 0\nΑλλιώς\nfront ← front + 1\nΤέλος_αν\nΕμφάνισε x\nΑλλιώς\nΕμφάνισε 'Η ουρά είναι άδεια'\nΤέλος_αν",
+  `ΠΡΟΓΡΑΜΜΑ Παράδειγμα\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Ουρά[10], front, rear, x\nΑΡΧΗ\nΔΙΑΒΑΣΕ Ουρά[1], Ουρά[2]\nfront ← 1\nrear ← 2\nΚΑΛΕΣΕ Εξαγωγή(Ουρά, front, rear, x)\nΓΡΑΨΕ x\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\n\nΔΙΑΔΙΚΑΣΙΑ Εξαγωγή(Ουρά, front, rear, x)\nΜΕΤΑΒΛΗΤΕΣ\nΑΚΕΡΑΙΕΣ: Ουρά[10], front, rear, x\nΑΡΧΗ\nΑΝ front > 0 ΤΟΤΕ\nx ← Ουρά[front]\nΑΝ front = rear ΤΟΤΕ\nfront ← 0\nrear ← 0\nΑΛΛΙΩΣ\nfront ← front + 1\nΤΕΛΟΣ_ΑΝ\nΑΛΛΙΩΣ\nΓΡΑΨΕ 'Η ουρά είναι άδεια'\nΤΕΛΟΣ_ΑΝ\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ`,
+  'queue = [5, 8]\nif len(queue) > 0:\n    x = queue.pop(0)\n    print(x)\nelse:\n    print("Η ουρά είναι άδεια")');
 const TIMES = (k: number | null): Ready => ({
   name: 'Προπαίδεια', vars: { ΑΚΕΡΑΙΕΣ: k ? 'i' : 'α, i' },
   body: `${k ? '' : 'Διάβασε α\n'}Για i από 1 μέχρι 10\nΕμφάνισε ${k ?? 'α'}, '*', i, '=', ${k ?? 'α'} * i\nΤέλος_επανάληψης`,
@@ -153,13 +174,17 @@ const COUNT_TO = (from: number, to: number): Ready => ({
 
 /** What is asked for, after «γράψε τον αλγόριθμο …», folded and with its numbers as digits. */
 const READY: Array<[RegExp, (m: RegExpExecArray) => Ready | null]> = [
-  [new RegExp(`^${THE}(?:ταξινομηση )?(?:τησ |με )?(?:τη )?(?:ευθειασ ανταλλαγησ|φυσαλιδασ?|bubble sort)( (?:σε |με |κατα )?φθινουσα(?: σειρα)?)?$`), (m) => BUBBLE(!m[1])],
+  [new RegExp(`^${THE}(?:ταξινομησησ? )?(?:τησ |με )?(?:τη )?(?:ευθειασ ανταλλαγησ|φυσαλιδασ?|bubble sort)( (?:σε |με |κατα )?φθινουσα(?: σειρα)?)?$`), (m) => BUBBLE(!m[1])],
   [new RegExp(`^${THE}(?:ταξινομησησ?|sorting)(?: (?:ενοσ |του )?πινακα)?( (?:σε |με |κατα )?(?:φθινουσα|αυξουσα)(?: σειρα)?)?$`), (m) => BUBBLE(!/φθιν/.test(m[1] ?? ''))],
   [new RegExp(`^${THE}(?:ταξινομησησ? )?(?:τησ |με )?(?:ευθειασ? )?(?:επιλογησ?|selection sort)$`), () => SELECTION],
   [new RegExp(`^${THE}(?:σειριακη|γραμμικη|σειριακησ|γραμμικησ|linear|serial)(?: αναζητησησ?| search)?(?: σε πινακα)?$`), () => SERIAL],
   [new RegExp(`^${THE}(?:αναζητησησ?)(?: σε (?:εναν )?πινακα)?$`), () => SERIAL],
   [new RegExp(`^${THE}(?:δυαδικησ?|binary)(?: αναζητησησ?| search)(?: σε (?:ταξινομημενο )?πινακα)?$`), () => BINARY],
   [new RegExp(`^${THE}(?:αντιμεταθεσησ?|ανταλλαγησ?|αντιμεταθετει|ανταλλασσει)(?: (?:των |τισ )?(?:τιμων |τιμεσ |περιεχομενων )?(?:2 )?(?:των )?(?:μεταβλητων|τιμων|αριθμων|μεταβλητεσ|τιμεσ))?$`), () => SWAP],
+  [/^(?:την? |τησ |για την? )?(?:(?:λειτουργιασ? |διαδικασιασ? |πραξησ? )(?:τησ )?)?(?:ωθησησ?|push)(?: (?:ενοσ )?στοιχειου)?(?: (?:σε|στη|στην|τησ) (?:μια )?στοιβασ?)?$/, () => PUSH],
+  [/^(?:την? |τησ |για την? )?(?:(?:λειτουργιασ? |διαδικασιασ? |πραξησ? )(?:τησ )?)?(?:απωθησησ?|pop)(?: (?:ενοσ )?στοιχειου)?(?: (?:σε|απο|απο τη|απο την|στη|στην|τησ) (?:μια )?στοιβασ?)?$/, () => POP],
+  [/^(?:την? |τησ |για την? )?(?:(?:λειτουργιασ? |διαδικασιασ? |πραξησ? )(?:τησ )?)?εισαγωγησ?(?: (?:ενοσ )?στοιχειου)? (?:σε|στη|στην) (?:μια )?ουρα$/, () => ENQUEUE],
+  [/^(?:την? |τησ |για την? )?(?:(?:λειτουργιασ? |διαδικασιασ? |πραξησ? )(?:τησ )?)?εξαγωγησ?(?: (?:ενοσ )?στοιχειου)? (?:σε|απο|απο τη|απο την|στη|στην) (?:μια )?ουρα$/, () => DEQUEUE],
   [new RegExp(`^${THE}(?:μεγιστου?|μεγαλυτερο|μεγαλυτερου|ελαχιστου?|μικροτερου?|μεγιστησ? τιμησ?|ελαχιστησ? τιμησ?|max|min) (?:απο |αναμεσα σε )?(?:εναν? )?(?:των |του |τουσ |ενοσ )?(?:2|3|δυο|τρεισ|τριων)(?: αριθμ(?:ουσ|ων))?$`), (m) => { const big = !/ελαχ|μικρ|min/.test(m[0]); return /3|τρεισ|τριων/.test(m[0]) ? ofThree(big) : ofTwo(big); }],
   [new RegExp(`^${THE}(?:μεγιστου?|μεγαλυτερου?|ελαχιστου?|μικροτερου?|μεγιστησ? τιμησ?|ελαχιστησ? τιμησ?|max|min)(?: στοιχειου?)? (?:απο |σε |στοιχειο )?(?:εναν? |ενοσ |του )?(?:μονοδιαστατου |μονοδιαστατο )?πινακα$`), (m) => ofArray(!/ελαχ|μικρ|min/.test(m[0]))],
   [new RegExp(`^${THE}(?:μεγιστου?|μεγαλυτερου?|ελαχιστου?|μικροτερου?|max|min) (?:απο |των )?${N} (?:αριθμ(?:ουσ|ων)|βαθμ(?:ουσ|ων))$`), (m) => (amount(m[1]) === 1 ? null : most(!/ελαχ|μικρ|min/.test(m[0]), amount(m[1])))],
@@ -209,7 +234,7 @@ export function readyProgram(topic: string, form: ProgramForm): { text: string; 
 }
 export const everyReady = (): Ready[] => [
   sum(1, 100), sum(2, 'Ν', 2), average(10), average(null), most(true, 10), most(false, null), ofTwo(true), ofTwo(false), ofThree(true), ofThree(false), ofArray(true), ofArray(false), overArray(true), overArray(false),
-  BUBBLE(true), BUBBLE(false), SELECTION, SERIAL, BINARY, SWAP, EVEN, SIGN, FACTORIAL, EUCLID, PRIME, TIMES(7), TIMES(null), COUNT_TO(1, 10), COUNT_TO(10, 1),
+  BUBBLE(true), BUBBLE(false), SELECTION, SERIAL, BINARY, SWAP, EVEN, SIGN, FACTORIAL, EUCLID, PRIME, TIMES(7), TIMES(null), COUNT_TO(1, 10), COUNT_TO(10, 1), PUSH, POP, ENQUEUE, DEQUEUE,
 ];
 
 /* ---------- The form of each command ---------- */
@@ -244,6 +269,17 @@ const FORMS: Array<[RegExp, string]> = [
   [new RegExp(`^${HOW}(?:μιασ )?(?:συναρτησησ?|function)$`), FUNCTION],
   [new RegExp(`^${HOW}(?:μιασ )?διαδικασιασ?$`), PROCEDURE],
 ];
+
+/** «Έλεγχο εγκυρότητας για βαθμό από 0 έως 20»: asked again until the value is a right one. */
+export function validCheck(what: string): { text: string; code: ProgramLang } | null {
+  const m = /^(?:τον |εναν? |την |μια )?(?:ελεγχο (?:τησ )?εγκυροτητασ|εγκυρη εισοδο|ελεγχο (?:τησ )?εισοδου)(?: (?:των )?(?:δεδομενων|εισοδου|τιμων|τιμησ))?(?: (?:για|του|τησ|ενοσ|σε|μιασ)(?: (?:εναν?|μια|τον|την?|το))?(?: (θετικ(?:ου?|ησ?)))? (βαθμου?|ηλικιασ?|αριθμου?|τιμησ?|μηνα|ωρασ?|ποσοστου?|μισθου?))?(?: (?:(?:που ειναι |να ειναι )?(?:απο|αναμεσα σε|μεταξυ)(?: το)? (-?\d+(?:\.\d+)?) (?:εωσ|ωσ|μεχρι|και)(?: και)?(?: το)? (-?\d+(?:\.\d+)?)|(θετικ(?:ο|η|ου|ησ)?)))?$/.exec(what);
+  if (!m) return null;
+  const said = (m[2] ?? '').replace(/[υσ]$/, ''), name = ({ βαθμο: 'βαθμός', ηλικια: 'ηλικία', μηνα: 'μήνας', ωρα: 'ώρα', ποσοστο: 'ποσοστό', μισθο: 'μισθός' } as Record<string, string>)[said] ?? 'x';
+  const range = m[3] !== undefined ? [m[3], m[4]] : m[1] || m[5] ? null : ({ βαθμο: ['0', '20'], μηνα: ['1', '12'], ποσοστο: ['0', '100'] } as Record<string, string[]>)[said] ?? null;
+  if (range && Number(range[0]) >= Number(range[1])) return null;
+  const right = range ? `${name} >= ${range[0]} και ${name} <= ${range[1]}` : `${name} > 0`;
+  return { text: tidyProgram(`Αρχή_επανάληψης\nΕμφάνισε '${range ? `Δώσε τιμή από ${range[0]} έως ${range[1]}:` : 'Δώσε θετική τιμή:'}'\nΔιάβασε ${name}\nΜέχρις_ότου ${right}`, 'glossa'), code: 'glossa' };
+}
 
 /** «Τη σύνταξη της Αν», «τις τρεις δομές επανάληψης». `informatics`: words such as «δομή προγράμματος» or «μορφή συνάρτησης» mean this only in that lesson. */
 export function commandForm(topic: string, form: ProgramForm, informatics: boolean): { text: string; code: ProgramLang } | null {

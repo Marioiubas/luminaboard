@@ -1272,7 +1272,7 @@ function instantRule(text: string, room: RoomState, pointed: Pointed): { action:
   // «σχεδίασε τα ύψη του τριγώνου», with a triangle on the slide: in that one.
   if (drawn && addsToTriangle(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   // «δείξε το συμπλήρωμα του Α», "a short-sighted eye": in the two sets, or the eye, that are there. «Σχεδίασε …» makes a new one.
-  if (!needsPlanner(text) && drawn && isExact(drawn.spec) && (drawn.spec.type === 'model' || (drawn.spec.type === 'figure' && drawn.spec.kind === 'sets')) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
+  if (!needsPlanner(text) && drawn && isExact(drawn.spec) && (drawn.spec.type === 'model' || drawn.spec.type === 'nodes' || (drawn.spec.type === 'figure' && drawn.spec.kind === 'sets')) && changesExactDrawing(drawn.spec, text)) return { action: { kind: 'draw_diagram', elementId: drawn.id, text } };
   // «Σχεδίασε ένα βέλος», «βάλε έναν κόκκινο κύκλο κάτω δεξιά»: one plain shape.
   const plain = shapeRule(text);
   if (plain) return { action: plain };

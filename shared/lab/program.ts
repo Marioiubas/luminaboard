@@ -49,14 +49,32 @@ export function tidyGlossa(source: string): string {
 
 const KIND = '(?:ΑΚΕΡΑΙΕΣ|ΠΡΑΓΜΑΤΙΚΕΣ|ΧΑΡΑΚΤΗΡΕΣ|ΛΟΓΙΚΕΣ|Ακέραιες|Πραγματικές|Χαρακτήρες|Λογικές)';
 /** Small slips of a program written by the AI, put right before it is run: a title over it, a name in two words, declarations on one line. */
+const NAME = '[\\p{L}_][\\p{L}\\p{N}_]*';
+/** What is written in another language's way inside one line. Text in quotes is left alone. */
+function mendLine(line: string, first: string): string {
+  // «Δεδομένα // Α[1..10], Ν //»: the array by its name.
+  if (/^(?:ΔΕΔΟΜΕΝΑ|ΑΠΟΤΕΛΕΣΜΑΤΑ)$/.test(first)) return line.replace(/\s*\[[^\]]*\.\.[^\]]*\]/g, '');
+  if (/^\/(?!\/)[^*]/.test(line)) return `! ${line.replace(/^\/\s*|\s*\/$/g, '')}`;
+  return line.split(/('[^']*')/).map((p, i) => (i % 2 ? p : p
+    .replace(/\/\*\s*(.*?)\s*\*\/|\/\/\s*(.*?)\s*(?:\/\/)?$/g, (_, a?: string, b?: string) => `! ${a ?? b}`)
+    .replace(new RegExp(`^(Για\\s+${NAME})\\s*(?:←|<-|=)\\s*`, 'iu'), (_, a: string) => `${a} ${/^ΓΙΑ/u.test(a) ? 'ΑΠΟ' : 'από'} `)
+    // A function is used by its name alone, inside an expression.
+    .replace(new RegExp(`((?:←|<-|,|\\(|[-+*/^=<>]|(?:ΓΡΑΨΕ|Γράψε|Εμφάνισε|ΕΜΦΑΝΙΣΕ)\\s)\\s*)(?:κάλεσε|συνάρτηση|ΚΑΛΕΣΕ|ΣΥΝΑΡΤΗΣΗ|Κάλεσε|Συνάρτηση)\\s+(?=${NAME}\\s*\\()`, 'gu'), '$1'))).join('')
+    .replace(new RegExp(`^(ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ|Συνάρτηση|Διαδικασία)(\\s+${NAME}\\s*)\\(([^()]*)\\)`, 'u'), (_, w: string, n: string, p: string) => `${w}${n}(${p.replace(/\s*:\s*[\p{L}]+(?:\s*\[[^\]]*\])?/gu, '').replace(/;/g, ',')})`)
+    // «ΓΡΑΨΕ 'Εμβαδόν: ' Ε»: the comma between what is written.
+    .replace(/^((?:ΓΡΑΨΕ|Γράψε|Εμφάνισε|ΕΜΦΑΝΙΣΕ)\s.*)$/u, (w) => w.replace(/('[^']*')(\s*(?=[\p{L}_\d(]))?/gu, (_, q: string, gap?: string) => (gap === undefined ? q : `${q}, `)));
+}
+
 export function mendGlossa(source: string): string {
-  const lines = source.replace(/\r/g, '').split('\n').map((l) => l.trim());
-  const start = lines.findIndex((l) => /^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ)$/.test(wordsOf(l)[0] ?? ''));
-  if (start < 0) return source;
+  const given = source.replace(/\r/g, '').split('\n').map((l) => l.trim()), isStart = (l: string) => /^(?:ΑΛΓΟΡΙΘΜΟΣ|ΠΡΟΓΡΑΜΜΑ)$/.test(wordsOf(l)[0] ?? '');
+  const begin = given.findIndex(isStart), part = given.findIndex((l) => /^(?:ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ)$/.test(wordsOf(l)[0] ?? ''));
+  if (begin < 0) return source;
+  // Functions written over the program go under it, where they belong.
+  const lines = part >= 0 && part < begin ? [...given.slice(begin), ...given.slice(part, begin)] : given, start = part >= 0 && part < begin ? 0 : begin;
   const joined = (l: string) => l.replace(/^(\S+)\s+([\p{L}_][\p{L}\p{N}_]*(?:[ -]+[\p{L}\p{N}_]+)+)\s*$/u, (_, word: string, name: string) => `${word} ${name.trim().replace(/[ -]+/g, '_')}`);
-  return lines.slice(start).flatMap((l, i) => {
-    if (i === 0) return [joined(l)];
-    const first = wordsOf(l)[0] ?? '';
+  return lines.slice(start).flatMap((line, i) => {
+    if (i === 0) return [joined(line)];
+    const first = wordsOf(line)[0] ?? '', l = mendLine(line, first);
     if (/^(?:ΤΕΛΟΣ|ΣΥΝΑΡΤΗΣΗ|ΔΙΑΔΙΚΑΣΙΑ)$/.test(first) && !/[(←]/.test(l)) return [joined(l)];
     if (first === 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ') return [l.split(/\s/)[0]];
     if (first === 'ΓΙΑ') return [l.replace(/\s+(?:επανάλαβε|επαναλαβε|ΕΠΑΝΑΛΑΒΕ|ΕΠΑΝΆΛΑΒΕ)\s*$/u, '')];
@@ -240,7 +258,7 @@ export function valueTable(run: ProgramRun, el = true, most = 12, columnsMost = 
       } else if (key !== foldWord(HELPER)) steps.push({ name: key, v: number(v, el) });
     }
     if (Object.keys(e.set).length) setUp = false;
-    for (; out < e.out; out++) steps.push({ name: '', v: run.result.output[out].split(' ').map((v) => number(v, el)).join(' ') });
+    for (; out < e.out; out++) steps.push({ name: '', v: run.result.output[out].split(/ +/).map((v) => number(v, el)).join(' ').trim().replace(/(\d) (?=\p{L})/gu, '$1\u2002') });
   }
   if (setUp && !steps.length) return null;
   const writes = steps.some((s) => !s.name), once = (n: string) => steps.filter((s) => s.name === n).length === 1;

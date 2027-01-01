@@ -53,6 +53,8 @@ These kinds of drawing are worked out by the app from their name or numbers, nev
 | The solar system, the seasons, the phases of the moon, an eclipse of the sun or of the moon, the layers of the earth | «το ηλιακό σύστημα», «τις φάσεις της σελήνης», «την έκλειψη ηλίου» | none |
 | Circle with its circumference and area | «κύκλο ακτίνας 4 και βρες το εμβαδόν του», «κυκλικό δίσκο» | `a` (radius) |
 | Box plot of a list of numbers, with quartiles, median, range | «θηκόγραμμα των 3, 5, 7, 8, 12» | none; «πρόσθεσε το 25», «βγάλε το 12» |
+| Linked list, singly or doubly linked, with its head and its last pointer empty (up to 8 nodes) | «συνδεδεμένη λίστα με 5, 8, 12» | none; «βάλε το 10 ανάμεσα στο 8 και στο 12», «διάγραψε το 8», «κάνε τη διπλά συνδεδεμένη» |
+| Binary search tree, every value in its place (up to 15) | «δυαδικό δέντρο αναζήτησης με τις τιμές 50, 30, 70» | none; «βάλε το 60 στο δέντρο», «διάγραψε το 30» |
 | Histogram of a list of numbers, in classes of equal width | «ιστόγραμμα των βαθμών 12, 15, 15, 18, 20» | `c` (class width) |
 
 Questions about the numbers of a histogram, box plot, frequency table or chart on the slide («ποια τιμή είναι η πιο

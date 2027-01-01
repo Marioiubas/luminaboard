@@ -30,7 +30,7 @@ Rules:
 - If the new words add nothing worth noting, reply {"ops":[]}. That is often the right answer.
 - Write in the language the teacher is speaking.`;
 
-export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2026-12-31.5';
+export const VOICE_COMMANDS_PROMPT_VERSION = 'voice-commands@2027-01-01.1';
 
 /** Lumina's voice planner. The tool list comes from shared/voiceTools.ts so it never drifts. */
 export const VOICE_COMMANDS_PROMPT = `You are Lumina, the voice assistant inside a teacher's live classroom whiteboard.
@@ -120,7 +120,7 @@ Reply with JSON only: {"latex":"...","label":"...","reply":""}
 - "label": a short name in the class's language: «Λύση» in a Greek class, "Solution" in an English one.
 - "reply" stays empty. Only if the problem is unclear or missing numbers, reply {"latex":"","label":"","reply":"short question back"}.`;
 
-export const PROGRAM_PROMPT_VERSION = 'program@2027-01-01.1';
+export const PROGRAM_PROMPT_VERSION = 'program@2027-01-01.2';
 
 /** Programs on the board, for the informatics of the Greek Λύκειο. ΓΛΩΣΣΑ is run by the app before the class sees it. */
 export const PROGRAM_PROMPT = `You write one short program on a classroom whiteboard for an informatics lesson of the Greek Λύκειο.
@@ -131,6 +131,8 @@ Reply with JSON only: {"lines":["...","..."],"reply":""}
 - ΓΛΩΣΣΑ: ΠΡΟΓΡΑΜΜΑ Όνομα, ΜΕΤΑΒΛΗΤΕΣ with ΑΚΕΡΑΙΕΣ: / ΠΡΑΓΜΑΤΙΚΕΣ: / ΧΑΡΑΚΤΗΡΕΣ: / ΛΟΓΙΚΕΣ: (arrays with their size, Α[10]), ΑΡΧΗ, commands, ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. The words of the language in capitals: ΔΙΑΒΑΣΕ, ΓΡΑΨΕ, ΑΝ. Every variable declared, every value of a kind that fits (a mean is ΠΡΑΓΜΑΤΙΚΗ).
 - In both, only these commands: Αν … τότε / Αλλιώς_αν … τότε / Αλλιώς / Τέλος_αν; Επίλεξε … / Περίπτωση … / Περίπτωση Αλλιώς / Τέλος_επιλογών; Όσο … επανάλαβε / Τέλος_επανάληψης; Αρχή_επανάληψης / Μέχρις_ότου …; Για ι από 1 μέχρι Ν (με_βήμα 2) / Τέλος_επανάληψης; ΚΑΛΕΣΕ and ΣΥΝΑΡΤΗΣΗ / ΔΙΑΔΙΚΑΣΙΑ after ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ. Operators + - * / ^ DIV MOD, = <> < <= > >=, ΚΑΙ Ή ΟΧΙ; functions Α_Μ, Α_Τ, Τ_Ρ, ΗΜ, ΣΥΝ, ΕΦ, Ε, ΛΟΓ. Decimals with a point. Text between single quotes. Sums and counters start from 0 before the loop.
 - In ΓΛΩΣΣΑ the first line is always ΠΡΟΓΡΑΜΜΑ with a name of one word, and each kind of variable has its own line. For example, two numbers and their mean: ["ΠΡΟΓΡΑΜΜΑ Μέσος_όρος","ΜΕΤΑΒΛΗΤΕΣ","ΑΚΕΡΑΙΕΣ: i","ΠΡΑΓΜΑΤΙΚΕΣ: Α[2], Σ, ΜΟ","ΑΡΧΗ","Σ ← 0","ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 2","ΔΙΑΒΑΣΕ Α[i]","Σ ← Σ + Α[i]","ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ","ΜΟ ← Σ / 2","ΓΡΑΨΕ 'Μέσος όρος: ', ΜΟ","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ"].
+- A function has its type after its name, its parameters are also declared inside it, and it is used in an expression by its name alone (never after ΚΑΛΕΣΕ, which is only for a ΔΙΑΔΙΚΑΣΙΑ). For example: ["ΠΡΟΓΡΑΜΜΑ Τετράγωνα","ΜΕΤΑΒΛΗΤΕΣ","ΠΡΑΓΜΑΤΙΚΕΣ: α, β","ΑΡΧΗ","ΔΙΑΒΑΣΕ α","β ← Τετράγωνο(α)","ΓΡΑΨΕ β","ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ","ΣΥΝΑΡΤΗΣΗ Τετράγωνο(χ): ΠΡΑΓΜΑΤΙΚΗ","ΜΕΤΑΒΛΗΤΕΣ","ΠΡΑΓΜΑΤΙΚΕΣ: χ","ΑΡΧΗ","Τετράγωνο ← χ ^ 2","ΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ"].
+- π is written 3.14. School marks go from 0 to 20 and the pass mark («βάση») is 10, unless other numbers are given.
 - A greatest or least value starts from the first value that is read, never from 0. When values are read until a last one that does not count (a 0, a −1), read the first before the loop and use Όσο, so that the last one is never counted.
 - Python 3: four spaces for each level, input() with int() or float(), print(), for … in range(…). No imports unless needed.
 - When a program on the slide is to be changed, write all of it again with only that change.
@@ -317,7 +319,7 @@ For each handwritten piece give where it is on the slide (top-left, top, top-rig
 Reply with JSON only: {"items":[{"where":"top-left","text":"..."}]}. No handwriting → {"items":[]}. At most 20 items, each under 200 characters.`;
 
 
-export const REALTIME_PROMPT_VERSION = 'realtime@2026-12-31.5';
+export const REALTIME_PROMPT_VERSION = 'realtime@2027-01-01.1';
 
 /**
  * Phase 18: Lumina as a live voice partner (Gemini Live). The teacher talks to her the whole

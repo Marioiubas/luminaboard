@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoomState, VoiceAction } from '../shared/types';
 import { isProgram, labForm, mendGlossa, piecesOf, runProgram, startsFromZero, tidyProgram, valueTable, withLoop } from '../shared/lab/program';
+import { organise } from '../shared/diagram/organise';
 import { runGlossa } from '../shared/lab/glossa';
 import { commandForm, everyReady, readyProgram, written } from '../server/ai/readyPrograms';
 import { solvedByProgram, writeProgram } from '../server/ai/programs';
@@ -123,6 +124,42 @@ test('small slips of a written program are put right, and a greatest value that 
   for (const p of everyReady()) assert.equal(startsFromZero(written(p, 'algorithm').text), null, p.name);
 });
 
+test('a function and other slips as the AI writes them still run', () => {
+  const head = 'ΠΡΟΓΡΑΜΜΑ Κύκλος\nΜΕΤΑΒΛΗΤΕΣ\nΠΡΑΓΜΑΤΙΚΕΣ: ακτίνα, Ε\nΑΡΧΗ\nΔΙΑΒΑΣΕ ακτίνα\n', own = 'ΣΥΝΑΡΤΗΣΗ Εμβαδόν(ρ): ΠΡΑΓΜΑΤΙΚΗ\nΜΕΤΑΒΛΗΤΕΣ\nΠΡΑΓΜΑΤΙΚΕΣ: ρ\nΑΡΧΗ\nΕμβαδόν ← 3.14 * ρ ^ 2\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ';
+  const end = '\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ', out = (text: string) => { const r = runProgram(mendGlossa(tidyProgram(text, 'glossa'))); return r?.result.error?.message ?? r?.result.output.join('|'); };
+  for (const line of ['Ε ← Εμβαδόν(ακτίνα)', 'Ε ← ΚΑΛΕΣΕ Εμβαδόν(ακτίνα)', 'Ε ← ΣΥΝΑΡΤΗΣΗ Εμβαδόν(ακτίνα)']) assert.equal(out(`${head}${line}\nΓΡΑΨΕ Ε${end}\n${own}`), '78.5', line);
+  assert.match(out(`${head}ΓΡΑΨΕ 'Εμβαδόν:' Εμβαδόν(ακτίνα)${end}\n${own}`)!, /^Εμβαδόν: 78\.5$/);
+  assert.match(out(`${head}ΓΡΑΨΕ 'α', ακτίνα, 'β', ακτίνα${end}`)!, /^α 5(?:\.0)? β 5/);
+  assert.equal(out(`${head}Ε ← Εμβαδόν(ακτίνα)\nΓΡΑΨΕ Ε${end}\n${own.replace('(ρ)', '(ρ: ΠΡΑΓΜΑΤΙΚΗ)')}`), '78.5', 'the type inside the brackets');
+  assert.equal(out(`${own}\n${head}Ε ← Εμβαδόν(ακτίνα)\nΓΡΑΨΕ Ε${end}`), '78.5', 'the function first');
+  // A procedure keeps its ΚΑΛΕΣΕ.
+  assert.match(mendGlossa(`${head}ΚΑΛΕΣΕ Δείξε(ακτίνα)${end}`), /^ΚΑΛΕΣΕ Δείξε\(ακτίνα\)$/m);
+  const loop = (s: string) => out(`Αλγόριθμος Χ\n${s}\nΤέλος Χ`);
+  for (const sign of ['←', '=', '<-']) assert.equal(loop(`Για i ${sign} 1 μέχρι 3\nΕμφάνισε i\nΤέλος_επανάληψης`), '1|2|3', sign);
+  for (const note of ['// διαβάζει έναν αριθμό', '/* διαβάζει έναν αριθμό */', '/ διαβάζει έναν αριθμό /']) assert.equal(loop(`${note}\nΔιάβασε α // ο αριθμός\nΕμφάνισε 'α // β'`), 'α // β', note);
+  assert.equal(loop('Δεδομένα // Βαθμοί[1..10], Ν //\nΕμφάνισε Βαθμοί[1]'), '5');
+});
+
+test('two values on one line of the output are told apart in the table', () => {
+  const run = runProgram("Αλγόριθμος Χ\nΓια i από 1 μέχρι 2\nΕμφάνισε 'i = ', i, ' j = ', i\nΤέλος_επανάληψης\nΤέλος Χ")!;
+  assert.deepEqual(valueTable(run)!.rows, [['1', 'i = 1\u2002j = 1'], ['2', 'i = 2\u2002j = 2']]);
+  const drawn = organise({ layout: 'table', title: 'Π', columns: ['i', 'Έξοδος'], rows: ['1 | i = 1\u2002j = 1'] } as Parameters<typeof organise>[0]) as { rows: string[][] } | null;
+  assert.equal(drawn?.rows[0][1], 'i = 1\u2002j = 1');
+});
+
+test('the words of an exercise stay words, and a function that is asked for is written', () => {
+  const words = 'να γραφεί αλγόριθμος που διαβάζει δέκα αριθμούς και εμφανίζει τον μεγαλύτερο';
+  for (const [said, wanted] of [[`γράψε Άσκηση: ${words}`, `Άσκηση: ${words}`], [`γράψε άσκηση 2 ${words}`, `Άσκηση 2: ${words}`], [`γράψε την άσκηση: ${words}`, `Άσκηση: ${words}`], [`γράψε ${words}`, `Ν${words.slice(1)}`]]) {
+    const a = say(said);
+    assert.deepEqual([a?.kind, a?.text, a?.code], ['write_on_board', wanted, undefined], said);
+  }
+  for (const said of ['γράψε μια συνάρτηση που βρίσκει τον μεγαλύτερο από δύο αριθμούς', 'γράψε μια διαδικασία που διαβάζει έναν πίνακα', 'δώσε παράδειγμα με συνάρτηση']) {
+    const a = say(said);
+    assert.deepEqual([a?.kind, a?.program], ['write_program', 'program'], said);
+  }
+  assert.notEqual(say('γράψε μια συνάρτηση που έχει ρίζες το 1 και το 2', room('', 'Μαθηματικά'))?.kind, 'write_program');
+});
+
 test('push and pop change the stack and the queue drawn on the slide', () => {
   const r = room();
   const draw = (said: string) => { const step = say(said, r); assert.ok(step?.diagram, `${said}: ${step?.kind} ${step?.reply ?? ''}`); return step; };
@@ -187,4 +224,33 @@ test('an exercise of informatics is solved with a program, one of physics is not
   assert.ok(solvedByProgram('Να γραφεί αλγόριθμος που διαβάζει 10 βαθμούς', room()));
   assert.ok(solvedByProgram('Να διαβάζει έναν αριθμό και να εμφανίζει το διπλάσιό του', room()));
   assert.ok(!solvedByProgram('Σώμα μάζας 2 kg κινείται με ταχύτητα 3 m/s', room('', 'Φυσική')));
+});
+
+test('the theory, the checks and the structures of Γ΄ Λυκείου are written at once', () => {
+  const text = (s: string) => String(say(s)?.text ?? say(s)?.reply ?? '');
+  assert.match(text('γράψε έλεγχο εγκυρότητας για βαθμό από 0 έως 20'), /^Αρχή_επανάληψης\n.*\n\s+Διάβασε βαθμός\nΜέχρις_ότου βαθμός >= 0 και βαθμός <= 20$/);
+  assert.match(text('γράψε έλεγχο εγκυρότητας για θετικό αριθμό'), /Μέχρις_ότου x > 0$/);
+  // Counted as the loop itself counts.
+  for (const [from, to, by] of [[1, 10, 3], [1, 10, 1], [10, 1, -2], [5, 1, 1], [0, 20, 5], [3, 3, 2], [-4, 4, 4]]) {
+    let n = 0;
+    for (let i = from; by > 0 ? i <= to : i >= to; i += by) n += 1;
+    assert.match(text(`πόσες φορές εκτελείται η Για i από ${from} μέχρι ${to} με βήμα ${by}`), n ? new RegExp(`^${n} φορ`) : /^Καμία φορά/, `${from} ${to} ${by}`);
+  }
+  for (const [s, want] of [
+    ['γράψε την ώθηση σε στοίβα', /^Αλγόριθμος Ώθηση[^]*top ← top \+ 1\n\s+Στοίβα\[top\] ← x/], ['γράψε τη διαδικασία απώθησης από στοίβα', /x ← Στοίβα\[top\]\n\s+top ← top - 1/],
+    ['γράψε την εισαγωγή σε ουρά', /rear ← rear \+ 1/], ['γράψε την εξαγωγή στοιχείου από ουρά', /front ← front \+ 1/], ['γράψε τον αλγόριθμο ταξινόμησης ευθείας ανταλλαγής', /Φυσαλίδα/],
+    ['γράψε τις διαφορές συνάρτησης και διαδικασίας', /^Συνάρτηση και διαδικασία/], ['γράψε τη διαφορά μεταξύ δυναμικών και στατικών δομών', /^Στατικές και δυναμικές/], ['γράψε τα μειονεκτήματα των πινάκων', /^Μειονεκτήματα/],
+    ['γράψε τι είναι το δυαδικό δέντρο αναζήτησης', /αριστερά είναι οι μικρότερες/], ['γράψε τι είναι η συνδεδεμένη λίστα', /δείκτη/],
+  ] as const) assert.match(text(s), want, s);
+  // In another lesson these are words like any other.
+  const other = (s: string) => instantAction(s, room('', 'Φυσική')).action as VoiceAction | null;
+  for (const s of ['γράψε έλεγχο εγκυρότητας για βαθμό από 0 έως 20', 'γράψε τι είναι το δέντρο', 'γράψε τι είναι η λίστα']) assert.ok(!/Μέχρις|κόμβο/.test(String(other(s)?.text ?? '')), s);
+});
+
+test('an array of two dimensions and a truth table, as they were said', () => {
+  const spec = (s: string) => (say(s)?.diagram as { spec?: { title?: string; columns?: string[]; head?: string[]; rows?: string[][] } } | undefined)?.spec;
+  for (const s of ['σχεδίασε έναν δισδιάστατο πίνακα με τις τιμές 1,2,3 και 4,5,6', 'σχεδίασε έναν δισδιάστατο πίνακα με πρώτη γραμμή 1, 2, 3 και δεύτερη γραμμή 4, 5, 6']) assert.deepEqual(spec(s)?.rows, [['1', '1', '2', '3'], ['2', '4', '5', '6']], s);
+  assert.equal(spec('σχεδίασε έναν πίνακα 3 επί 4')?.title, 'Πίνακας Α[3, 4]');
+  assert.deepEqual(spec('κάνε τον πίνακα αληθείας του ΚΑΙ και του Ή')?.rows, [['Αληθής', 'Αληθής', 'Αληθής', 'Αληθής'], ['Αληθής', 'Ψευδής', 'Ψευδής', 'Αληθής'], ['Ψευδής', 'Αληθής', 'Ψευδής', 'Αληθής'], ['Ψευδής', 'Ψευδής', 'Ψευδής', 'Ψευδής']]);
+  assert.deepEqual(spec('κάνε τον πίνακα αληθείας του ΟΧΙ')?.rows, [['Αληθής', 'Ψευδής'], ['Ψευδής', 'Αληθής']]);
 });

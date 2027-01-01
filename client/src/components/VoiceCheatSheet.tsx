@@ -43,6 +43,7 @@ export const VOICE_COMMAND_GROUPS: Array<{ title: string; examples: VoiceExample
       { say: t('Lumina, draw the human eye'), does: t('Also a short-sighted eye, or “put the object at 30 centimetres”: the lens gets rounder'), tryable: true },
       { say: t('Lumina, draw a standing wave with 4 loops'), does: t('Also a prism with white light, a capacitor with 12 volts, supply and demand. Then “increase the demand”'), tryable: true },
       { say: t('Lumina, draw a histogram of the marks 12, 15, 15, 18, 20, 9, 14'), does: t('Also “a box plot” or “a frequency table” of any numbers. Then “add 17”, “make the class width 3”'), tryable: true },
+      { say: t('Lumina, draw a binary search tree with 50, 30, 70, 20, 40'), does: t('Also a linked list with 5, 8, 12. Then “add 60”, “delete 30”, “add 10 between 8 and 12”'), tryable: true },
       { say: t('Lumina, which value is the most common?'), does: t('About a histogram, a box plot, a frequency table or a chart on the slide. Also “the mean”, “how many are above 15?”, “explain the histogram”') },
       { say: t('Lumina, draw the water cycle'), does: t('Also the carbon cycle and the nitrogen cycle, with every stage named'), tryable: true },
       { say: t('Lumina, draw a food chain with 5 organisms'), does: t('From the sun to the eagle. Also “draw an energy pyramid with 10,000 kJ”, with a tenth passed on at each level'), tryable: true },
