@@ -411,6 +411,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       roomState.pages.find((p) => p.id === roomState.currentPageId) || roomState.pages[0] || null
     );
   }, [roomState]);
+  /** A long program down to the foot of the slide, with the left side free: Lumina's cards stand there, not over its last lines. */
+  const toastAside = useMemo(() => {
+    const boxes = (currentPage?.elements ?? []).map((el) => ({ code: el.kind === 'text' && Boolean(el.code), ...getElementBounds(el) }));
+    return boxes.some((b) => b.code && b.x >= 600 && b.y + b.h > BOARD_HEIGHT - 90) && boxes.every((b) => b.x >= 600) && !(roomState?.pinnedWidgets ?? []).some((w) => w.pageId === currentPage?.id);
+  }, [currentPage, roomState?.pinnedWidgets]);
   const cardOnSlide = (roomState?.pinnedWidgets || []).some((w) => w.pageId === currentPage?.id);
 
   // ---------- Undo and redo ----------
@@ -3058,9 +3063,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           const free_ = !a.near && !a.position && !labCards.length && !overWhich(result.heard || '', onSlide(), lastTouchedRef.current?.id);
           // Under an exercise, with a clear gap after its last line.
           const open_ = (w: number, h: number) => { const at = findOpenSpot(onSlide(), w, h + 24, { x: 60, y: 84 }, true); return at && at.y > 84 ? { x: at.x, y: at.y + 24 } : at; }, left_ = free_ ? place((w, h) => { const at = open_(w, h); return at && at.x < 200 ? at : null; }) : null;
-          const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? (by ? place(nextTo) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null);
           // A long one on a slide of its own: clear of the live panel, from the top of the board to its foot.
-          const tall_ = () => { for (const px of [24, 22, 20, 19, 18, 17, 16]) { const s = codeSize(text, px); if (s.h <= BOARD_HEIGHT - 40 && s.w <= BOARD_WIDTH - 680) return { px, at: { x: 660, y: 20 } }; } return null; };
+          const tall_ = () => { for (const px of [24, 22, 20, 19, 18, 17, 16, 15, 14]) { const s = codeSize(text, px); if (s.h <= BOARD_HEIGHT - 40 && s.w <= BOARD_WIDTH - 680) return { px, at: { x: 660, y: 20 } }; } return null; };
+          const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? (by ? place(nextTo) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null)
+            // An empty slide is as good as a new one.
+            ?? (!onSlide().length && !labCards.length ? tall_() : null);
           const spot = here_ ?? place((w, h) => findOpenSpot([], w, h, { x: 60, y: 84 }, true)) ?? tall_() ?? { px: 18, at: { x: 60, y: 60 } };
           const dark = currentPage?.background === 'chalkboard';
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: spot.at.x, y: spot.at.y, text, code: a.code, color: a.color ? voiceColor(a.color) || activeColor : dark ? '#ffffff' : '#0f172a', fontSize: spot.px, fontWeight: 'normal', createdAt: Date.now() };
@@ -5807,6 +5814,7 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           {bookAsk?.action.choices && <BookChoice choices={bookAsk.action.choices} onPick={pickBookPlace} onDismiss={() => setBookAsk(null)} />}
 
           <VoiceCommandToasts
+            aside={toastAside}
             toasts={bookAsk ? voiceToasts.filter((x) => x.id !== bookAsk.id) : voiceToasts}
             onUndo={undoVoiceToast}
             onConfirm={confirmVoiceToast}

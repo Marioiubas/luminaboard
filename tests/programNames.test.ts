@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { evenNames, realInWhole, renamed, rightTypes, usedOnly, vagueNames, variablesOf } from '../shared/lab/programNames';
+import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, vagueNames, variablesOf } from '../shared/lab/programNames';
 import { runProgram } from '../shared/lab/program';
 import { programRule, writeProgram } from '../server/ai/programs';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -124,4 +124,38 @@ test('only what is used is declared', () => {
   const none = "ΠΡΟΓΡΑΜΜΑ Χαιρετισμός\nΜΕΤΑΒΛΗΤΕΣ\n   ΧΑΡΑΚΤΗΡΕΣ: όνομα\nΑΡΧΗ\n   ΓΡΑΨΕ 'Γεια'\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ";
   assert.equal(usedOnly(none), none.replace('ΜΕΤΑΒΛΗΤΕΣ\n   ΧΑΡΑΚΤΗΡΕΣ: όνομα\n', ''), 'no heading with nothing under it');
   assert.equal(usedOnly(two), two.replace('i, μήνας, ηλικία\n   ΛΟΓΙΚΕΣ: βρέθηκε', 'ηλικία').replace('έτη, i', 'έτη'));
+});
+
+test('a program, its functions and its variables have different names', async () => {
+  const circle = (title: string, v: string, f: string) => `ΠΡΟΓΡΑΜΜΑ ${title}\nΜΕΤΑΒΛΗΤΕΣ\n   ΠΡΑΓΜΑΤΙΚΕΣ: ακτίνα, ${v}\nΑΡΧΗ\n   ΔΙΑΒΑΣΕ ακτίνα\n   ${v} ← ${f}(ακτίνα)\n   ΓΡΑΨΕ ${v}\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\nΣΥΝΑΡΤΗΣΗ ${f}(ακτίνα): ΠΡΑΓΜΑΤΙΚΗ\nΜΕΤΑΒΛΗΤΕΣ\n   ΠΡΑΓΜΑΤΙΚΕΣ: ακτίνα\nΑΡΧΗ\n   ${f} ← 3.14 * ακτίνα ^ 2\nΤΕΛΟΣ_ΣΥΝΑΡΤΗΣΗΣ`;
+  const live = circle('Εμβαδόν_κύκλου', 'εμβαδόν', 'Εμβαδόν_κύκλου'), right = circle('Κύριο_πρόγραμμα', 'εμβαδόν', 'Εμβαδόν_κύκλου');
+  assert.equal(ownTitle(live), right);
+  assert.deepEqual(runProgram(right)?.result.output, runProgram(live)?.result.output);
+  const fine = circle('Κύκλος', 'εμβαδόν', 'Εμβαδόν_κύκλου');
+  assert.equal(ownTitle(fine), fine);
+  assert.equal(nameTwice(fine), null);
+  assert.equal(nameTwice(circle('Κύκλος', 'εμβαδόν', 'Εμβαδόν')), 'εμβαδόν');
+  const asked = replies({ lines: circle('Κύκλος', 'εμβαδόν', 'Εμβαδόν').split('\n'), reply: '' }, { lines: fine.split('\n'), reply: '' });
+  const made = await writeProgram({ kind: 'write_program', text: 'εμβαδόν κύκλου με συνάρτηση', program: 'program' }, room());
+  assert.equal(made.text, fine);
+  assert.match(asked[1], /«εμβαδόν» is a variable and also the name of a function/);
+});
+
+test('a yes or no is typed as text', async () => {
+  const hotel = (kind: string, name: string, test: string) => `ΠΡΟΓΡΑΜΜΑ Ξενοδοχείο\nΜΕΤΑΒΛΗΤΕΣ\n   ΑΚΕΡΑΙΕΣ: i, πλήθος_γεμάτων\n   ${kind}: ${name}[20]\nΑΡΧΗ\n   πλήθος_γεμάτων ← 0\n   ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 20\n      ΔΙΑΒΑΣΕ ${name}[i]\n      ΑΝ ${test} ΤΟΤΕ\n         πλήθος_γεμάτων ← πλήθος_γεμάτων + 1\n      ΤΕΛΟΣ_ΑΝ\n   ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ\n   ΓΡΑΨΕ πλήθος_γεμάτων\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ`;
+  const live = hotel('ΛΟΓΙΚΕΣ', 'γεμάτο', 'γεμάτο[i]'), right = hotel('ΧΑΡΑΚΤΗΡΕΣ', 'απάντηση', "απάντηση[i] = 'ΝΑΙ'");
+  assert.equal(logicalRead(live), 'γεμάτο');
+  assert.equal(logicalRead(right), null);
+  const asked = replies({ lines: live.split('\n'), reply: '' }, { lines: right.split('\n'), reply: '' });
+  const made = await writeProgram({ kind: 'write_program', text: 'ένα ξενοδοχείο με 20 δωμάτια, ποια είναι γεμάτα', program: 'program' }, room());
+  assert.equal(made.text, right);
+  assert.match(asked[1], /Read the answer as text/);
+});
+
+test('a declaration too long for the board goes on a second line of its kind', () => {
+  const long = `ΠΡΟΓΡΑΜΜΑ Πωλήσεις\nΜΕΤΑΒΛΗΤΕΣ\n   ΠΡΑΓΜΑΤΙΚΕΣ: πωλήσεις[10, 12], σύνολο_καταστήματος[10], σύνολο_μήνα[12], μέγιστο_σύνολο, ελάχιστο_σύνολο\nΑΡΧΗ\n   μέγιστο_σύνολο ← 1\n   ΓΡΑΨΕ μέγιστο_σύνολο\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ`;
+  const out = shortDeclarations(long);
+  assert.deepEqual(out.split('\n').slice(2, 4), ['   ΠΡΑΓΜΑΤΙΚΕΣ: πωλήσεις[10, 12], σύνολο_καταστήματος[10], σύνολο_μήνα[12]', '   ΠΡΑΓΜΑΤΙΚΕΣ: μέγιστο_σύνολο, ελάχιστο_σύνολο']);
+  assert.deepEqual(runProgram(out)?.result.output, runProgram(long)?.result.output);
+  assert.equal(shortDeclarations(out), out);
 });

@@ -254,5 +254,15 @@ run(async () => {
   const cinema = await once((list) => programs(list).length === 1), made = cinema && programs(cinema)[0].text;
   check('its variables are named after the problem, its words are in capitals, money is a real number', made && /ΠΡΑΓΜΑΤΙΚΕΣ: τιμή, εισπράξεις/.test(made) && /ΑΝ ηλικία < 12 ΤΟΤΕ/.test(made) && /εισπράξεις ← εισπράξεις \+ τιμή/.test(made) && !/Τέλος_|Σ ←/.test(made), made);
   await shot('9-names');
+  await clean();
+  const emptyOne = (await slide()).id;
+  await say('φτιάξε πρόγραμμα σε γλώσσα που διαβάζει τις πωλήσεις 10 καταστημάτων για 12 μήνες και εμφανίζει το καλύτερο κατάστημα');
+  await until(async () => (await state()).pages.some((p) => p.elements.some((e) => /Πωλήσεις_καταστημάτων/.test(e.text || ''))));
+  await sleep(400);
+  const shops = programs(await items())[0], rows = shops?.text.split('\n') ?? [], foot2 = await page.evaluate(() => { const b = document.querySelector('[data-board-surface]').getBoundingClientRect(), p = document.querySelector('[data-live-panel]').getBoundingClientRect(); return ((p.right - b.left) * 1600) / b.width; });
+  check('the longest program stays on its empty slide, clear of the live panel, all of it on the board', shops && (await slide()).id === emptyOne && shops.x >= foot2 && shops.y + rows.length * shops.fontSize * 1.32 <= 900 && shops.x + Math.max(...rows.map((l) => l.length)) * shops.fontSize * 0.6 <= 1600 && shops.fontSize >= 16, JSON.stringify([shops, foot2, emptyOne]));
+  const card = await toasts.last().boundingBox(), board = await page.locator('[data-board-surface]').first().boundingBox(), panelTop_ = await page.evaluate(() => document.querySelector('[data-live-panel]').getBoundingClientRect().top);
+  check('the card of Lumina stands beside it, over the live panel, not on its last lines', card && card.x >= 0 && card.x + card.width <= board.x + (shops.x * board.width) / 1600 && card.y + card.height <= panelTop_, JSON.stringify([card, panelTop_]));
+  await shot('9-longest');
   check('no page errors', !errors.length, errors.join(' | '));
 });

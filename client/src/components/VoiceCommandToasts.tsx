@@ -47,6 +47,8 @@ function ToastText({ text }: { text: string }) {
 
 interface Props {
   toasts: VoiceToast[];
+  /** A long program goes down to the foot of the slide: the card stands at its left, over the live panel. */
+  aside?: boolean;
   onUndo: (id: string) => void;
   onConfirm: (id: string) => void;
   onDismiss: (id: string) => void;
@@ -62,16 +64,18 @@ const ICON: Record<VoiceToastStatus, React.ReactNode> = {
 };
 
 /** Feedback for "Lumina, ..." commands: what was heard, what happened, and Undo or Confirm. */
-export const VoiceCommandToasts: React.FC<Props> = ({ toasts, onUndo, onConfirm, onDismiss }) => {
+export const VoiceCommandToasts: React.FC<Props> = ({ toasts, aside, onUndo, onConfirm, onDismiss }) => {
   // One finished card at a time, so that they do not pile up over the slide; what waits or went wrong stays.
   const newest = toasts.filter((t) => !t.step).slice(-1)[0]?.id;
   const shown = toasts.filter((t) => (t.step ? t.status === 'confirm' || t.status === 'error' : t.id === newest || !(t.status === 'done' || t.status === 'info')));
   if (shown.length === 0) return null;
+  const panel = aside ? document.querySelector('[data-live-panel]')?.getBoundingClientRect() : undefined;
   return (
     <div
+      style={aside ? { bottom: panel ? window.innerHeight - panel.top + 12 : 80 } : undefined}
       aria-live="polite"
       aria-label={tr('Voice commands')}
-      className="pointer-events-none fixed bottom-20 left-1/2 z-[75] flex w-[min(440px,calc(100vw-32px))] -translate-x-1/2 flex-col gap-2"
+      className={`pointer-events-none fixed z-[75] flex flex-col gap-2 ${aside ? 'left-3 w-[min(420px,29vw)]' : 'bottom-20 left-1/2 w-[min(440px,calc(100vw-32px))] -translate-x-1/2'}`}
     >
       {shown.map((t) => (
         <div

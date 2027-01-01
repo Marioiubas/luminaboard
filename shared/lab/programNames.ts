@@ -111,6 +111,50 @@ export function usedOnly(source: string): string {
   return parsed(out) ? out : source;
 }
 
+/** A name as the program writes it: read by the language, it has lost its accents and its small letters. */
+const asWritten = (source: string, name: string): string => plainProgram(source).match(WORD)?.find((w) => foldWord(w) === foldWord(name)) ?? name;
+
+/** «ΠΡΟΓΡΑΜΜΑ Εμβαδόν_κύκλου» that calls Εμβαδόν_κύκλου(ακτίνα): in ΓΛΩΣΣΑ capitals make no difference, and two things have one name. The program takes another. */
+export function ownTitle(source: string): string {
+  const units = parsed(source), [main, ...parts] = units ?? [];
+  if (!main || main.kind !== 'program') return source;
+  const taken = new Set([...parts.map((u) => foldWord(u.name)), ...[...(main.vars?.keys() ?? [])].map(foldWord)]);
+  if (!taken.has(foldWord(main.name)) || taken.has(foldWord('Κύριο_πρόγραμμα'))) return source;
+  return source.replace(/^(\s*ΠΡΟΓΡΑΜΜΑ\s+)\S+/iu, '$1Κύριο_πρόγραμμα');
+}
+
+/** A variable with the name of a function or a procedure of the same program: «εμβαδόν ← Εμβαδόν(ακτίνα)». */
+export function nameTwice(source: string): string | null {
+  const units = parsed(source) ?? [], parts = new Set(units.filter((u) => u.kind !== 'program').map((u) => foldWord(u.name)));
+  for (const u of units) for (const n of u.vars?.keys() ?? []) if (parts.has(foldWord(n))) return asWritten(source, n);
+  return null;
+}
+
+/** The first variable of kind ΛΟΓΙΚΗ that is typed in: nobody types ΑΛΗΘΗΣ at a keyboard, they answer ΝΑΙ or ΟΧΙ. */
+export function logicalRead(source: string): string | null {
+  let found: string | null = null;
+  for (const u of parsed(source) ?? []) each(u.body, (s) => {
+    if (s.k === 'read') for (const to of s.to) if (typeOf(to, u, []) === 'ΛΟΓΙΚΗ') found ??= to.name;
+  });
+  return found && asWritten(source, found);
+}
+
+/** Declarations too long for the board go on a second line of the same kind, so the program keeps large letters. */
+export function shortDeclarations(source: string, most = 78): string {
+  const out = source.split('\n').flatMap((l) => {
+    const [, head, rest] = /^(\s*(?:ΑΚΕΡΑΙΕΣ|ΠΡΑΓΜΑΤΙΚΕΣ|ΧΑΡΑΚΤΗΡΕΣ|ΛΟΓΙΚΕΣ)\s*:\s*)(.*)$/iu.exec(l) ?? [];
+    if (!head || l.length <= most) return [l];
+    const rows: string[] = [];
+    for (const item of rest.match(/[\p{L}_][\p{L}\p{N}_]*(?:\s*\[[^\]]*\])?/gu) ?? []) {
+      const last = rows[rows.length - 1];
+      if (last && last.length + item.length + 2 <= most) rows[rows.length - 1] = `${last}, ${item}`;
+      else rows.push(head + item);
+    }
+    return rows.length ? rows : [l];
+  }).join('\n');
+  return parsed(out) ? out : source;
+}
+
 /* ---------- Types ---------- */
 
 const WHOLE = new Set(['Α_Μ']);
