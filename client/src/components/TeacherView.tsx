@@ -75,7 +75,7 @@ import { BOOK_SIZE, bookKeyOf, bookWidget } from '@shared/books/widget';
 import type { BookAsk } from './books/BookPage';
 import { applyPlot, tex } from '@shared/diagram/plot';
 import type { DiagramLayout, DiagramSpec } from '@shared/diagram/types';
-import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, withItsWords, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, underWays, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
+import { asksBeside, columnBeside, columnNotes, nearSpot, sideWays, underItsFormula, withItsWords, asOneColumn, writesOnly, columnSize, drawingToCome, drawnApart, formulaRows, type Rows, leftColumn, graphFor, newNotes, placeDrawing, FLOWCHART_MOST, plotChange, redrawn, remarksBeside, setAside, type Remark, onlyNamesUnit, overWhich, besideSpot, underSpot, underWays, viewCenter, wordsFirst, writtenJustNow, writtenSize } from '../utils/voiceBoard';
 import { overheardAsHeard } from '@shared/heardGreek';
 import { inkKey } from '@shared/ink';
 import { planVerdict, runOperation, type OperationDeps, type VoiceOutcome } from '../runtime/stepRunner';
@@ -2917,13 +2917,13 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     /** A drawing in the middle of what the teacher sees, as large as reads well. */
     const putDrawing = (spec: DiagramSpec, layout: DiagramLayout, request?: string): { element: DiagramElement; undo: () => void; fits: boolean } => {
       const style = spec.type === 'graph' || spec.type === 'scene' || isOrganised(spec) || isExact(spec) ? 'clean' : 'sketch';
-      const middle = { x: BOARD_WIDTH / 2, y: BOARD_HEIGHT / 2 };
+      const middle = { x: BOARD_WIDTH / 2, y: BOARD_HEIGHT / 2 }, most = spec.type === 'programchart' ? FLOWCHART_MOST : undefined;
       // The table of values of a program: in the middle of the room at its side.
       const program = a.near ? onSlide().find((el) => el.id === a.near && el.kind === 'text' && el.code) : undefined, side = program && getElementBounds(program);
       const wanted = side && side.x + side.w < BOARD_WIDTH * 0.7 ? { x: (side.x + side.w + BOARD_WIDTH) / 2, y: side.y + 320 } : a.position ? (() => { const p = regionPoint(a.position, 420, 320); return { x: p.x + 210, y: p.y + 160 }; })() : center;
       const byCard = [760, 660, 560, 480].map((most) => Math.min(1.35, most / layout.width, 680 / layout.height)).filter((scale, i, all) => scale >= 0.45 && all.indexOf(scale) === i).map((scale) => ({ scale, at: byTheCard(layout.width * scale + 24, layout.height * scale + 24) })).find((s) => s.at);
-      const here_ = byCard?.at ? { x: byCard.at.x + 12, y: byCard.at.y + 12, scale: byCard.scale } : placeDrawing(layout, onSlide(), wanted);
-      const at = here_ ?? placeDrawing(layout, [], middle)!;
+      const here_ = byCard?.at ? { x: byCard.at.x + 12, y: byCard.at.y + 12, scale: byCard.scale } : placeDrawing(layout, onSlide(), wanted, most);
+      const at = here_ ?? placeDrawing(layout, [], middle, most)!;
       const made = { ...diagramFromDraft({ spec, layout, style, scale: at.scale, request }, null), x: at.x, y: at.y };
       // «Χωρίς ονόματα», «με κενά»: numbers in their place.
       const blank = a.naming === 'hide' ? changeNames(made, 'hide') : null;
@@ -3059,7 +3059,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
           // Under an exercise, with a clear gap after its last line.
           const open_ = (w: number, h: number) => { const at = findOpenSpot(onSlide(), w, h + 24, { x: 60, y: 84 }, true); return at && at.y > 84 ? { x: at.x, y: at.y + 24 } : at; }, left_ = free_ ? place((w, h) => { const at = open_(w, h); return at && at.x < 200 ? at : null; }) : null;
           const here_ = (left_ && left_.px >= 24 ? left_ : free_ ? place(open_) : null) ?? (by ? place(nextTo) : null) ?? place((w, h) => lineAt(w, h)) ?? (a.near ? place((w, h) => findOpenSpot(onSlide(), w, h, { x: 60, y: 84 }, true)) : null);
-          const spot = here_ ?? place((w, h) => findOpenSpot([], w, h, { x: 60, y: 84 }, true)) ?? { px: 18, at: { x: 60, y: 60 } };
+          // A long one on a slide of its own: clear of the live panel, from the top of the board to its foot.
+          const tall_ = () => { for (const px of [24, 22, 20, 19, 18, 17, 16]) { const s = codeSize(text, px); if (s.h <= BOARD_HEIGHT - 40 && s.w <= BOARD_WIDTH - 680) return { px, at: { x: 660, y: 20 } }; } return null; };
+          const spot = here_ ?? place((w, h) => findOpenSpot([], w, h, { x: 60, y: 84 }, true)) ?? tall_() ?? { px: 18, at: { x: 60, y: 60 } };
           const dark = currentPage?.background === 'chalkboard';
           const element: TextElement = { id: `vtx-${Math.random().toString(36).slice(2, 9)}`, kind: 'text', x: spot.at.x, y: spot.at.y, text, code: a.code, color: a.color ? voiceColor(a.color) || activeColor : dark ? '#ffffff' : '#0f172a', fontSize: spot.px, fontWeight: 'normal', createdAt: Date.now() };
           const undo = putNew([element], Boolean(here_), title);

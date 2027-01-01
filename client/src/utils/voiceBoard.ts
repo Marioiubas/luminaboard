@@ -23,9 +23,12 @@ export interface Placed {
   scale: number;
 }
 
+/** A flowchart has many words in it: from the top of the board to its foot. */
+export const FLOWCHART_MOST = { scale: 1.1, w: 1480, h: 840 };
+
 /** A drawing as large as reads well, as near as possible to the middle of what is shown. Null: no room for it. */
-export function placeDrawing(layout: { width: number; height: number }, taken: BoardElement[], center: Point): Placed | null {
-  const full = Math.min(MOST.scale, MOST.w / Math.max(1, layout.width), MOST.h / Math.max(1, layout.height));
+export function placeDrawing(layout: { width: number; height: number }, taken: BoardElement[], center: Point, most: typeof MOST = MOST): Placed | null {
+  const full = Math.min(most.scale, most.w / Math.max(1, layout.width), most.h / Math.max(1, layout.height));
   let behind: Placed | null = null;
   const written = taken.filter((el) => el.kind === 'text' || el.kind === 'math').length > 3;
   for (const f of [1, 0.9, 0.8, 0.7, 0.6, 0.5]) {

@@ -15,7 +15,7 @@ import { placedWriting } from './placedWriting';
 import { fractionsSaid, quickAnswer } from './quickAnswers';
 import { classRule } from './classRule';
 import { adjustTimer, timerRule } from './timerRule';
-import { programOnSlide, programRule, solvedByProgram, writeProgram } from './programs';
+import { flowOf, programOnSlide, programRule, solvedByProgram, writeProgram } from './programs';
 import { tidyProgram } from '../../shared/lab/program';
 import { oneText } from './oneText';
 import { organiseStep, wantsOrganised } from './organiseStep';
@@ -1476,10 +1476,19 @@ export async function completeFormula(action: VoiceAction, subject?: string, boa
     if (board?.room.lesson && canSimulate(board.room.lesson)) return completeFormula({ kind: 'build_simulation', text: simulationFor(board.room.lesson, board.room.language !== 'en') }, subject, board);
     return { kind: 'none', reply: board?.room.lesson ? 'No other experiment of the laboratory belongs to this unit. Name one, or describe it and I will build it.' : 'Which experiment? Name it, or open a unit of the book first.' };
   }
+  if (action.kind === 'draw_diagram' && action.diagram && action.label) return action;
   if (action.kind === 'draw_diagram') {
     const said = action.text || '';
     // «Σχεδίασε το διάγραμμα ροής του», with a program on the slide: of that one.
     const program = board && !action.elementId && /διαγραμμα(?:τοσ)? ροησ|flow ?chart/.test(foldGreek(said)) && !/ που | για (?:την?|το) /.test(foldGreek(said)) ? programOnSlide(board.room, board) : undefined;
+    const exactFlow = program && program.code !== 'python' ? flowOf(program.text, board!.room.language === 'en' ? 'en' : 'el') : null;
+    if (program && exactFlow) return { ...action, ...exactFlow, near: program.id, side: 'beside' };
+    // «Ένα διάγραμμα ροής που βρίσκει …»: its algorithm first, run like every other; the chart is drawn from that.
+    if (board && !program && !action.elementId && !action.diagram && board.room.language !== 'en' && /διαγραμμα ροησ .*(?:διαβαζ|υπολογιζ|εμφανιζ|βρισκ|αριθμ|αλγοριθμ|που )/.test(foldGreek(said)) && solvedByProgram(`αλγόριθμο που ${said}`, board.room)) {
+      const made = await writeProgram({ kind: 'write_program', text: said.replace(/διάγραμμα ροής/iu, 'αλγόριθμο'), program: 'algorithm' }, { ...board.room, pages: board.room.pages.map((p) => (p.id === board.room.currentPageId ? { ...p, elements: [] } : p)) });
+      const drawn = made.kind === 'write_on_board' && made.text ? flowOf(made.text, 'el') : null;
+      if (drawn) return { ...action, ...drawn };
+    }
     if (program) {
       const flow = await drawDiagram({ request: said, subject, about: program.text });
       if (flow.spec && flow.layout) return { ...action, label: flow.spec.title, diagram: { spec: flow.spec, layout: flow.layout } };
