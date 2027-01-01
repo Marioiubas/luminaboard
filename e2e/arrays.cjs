@@ -144,6 +144,12 @@ run(async () => {
   await shot('5-list');
 
   await clean();
+  await say('σχεδίασε διπλά συνδεδεμένη λίστα με 4, 9, 15');
+  all = await once((list) => list[0]?.spec?.double);
+  check('a doubly linked list is drawn with arrows both ways and under its own name', all && /^Διπλά/.test(all[0].spec.title) && tidy(all), told(await items()));
+  await shot('5b-double');
+
+  await clean();
   await say('σχεδίασε μια ουρά με τα στοιχεία 5, 7, 2');
   await once((list) => list.length === 1);
   await say('βγάλε το πρώτο');

@@ -39,5 +39,8 @@ export function organiseStep(step: VoiceAction, room: RoomState, touchedId?: str
   }
   const out = spec && layoutSpec(spec, lang);
   if (!out) return { kind: 'none', reply: 'I couldn’t lay that out. A chart needs a number for every label.' };
+  // Written again as it was: no "changed" for what did not change.
+  const same = (s: unknown) => JSON.stringify({ ...(s as object), tint: undefined });
+  if (old && !step.cells && same(out.spec) === same(old.spec)) return { kind: 'none', reply: 'That left it as it was, so nothing was changed. Say it another way.' };
   return { ...step, elementId: old?.id, label: out.spec.title, diagram: { spec: out.spec, layout: out.layout } };
 }

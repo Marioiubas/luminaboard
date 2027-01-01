@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { evenNames, realInWhole, renamed, rightTypes, vagueNames, variablesOf } from '../shared/lab/programNames';
+import { evenNames, realInWhole, renamed, rightTypes, usedOnly, vagueNames, variablesOf } from '../shared/lab/programNames';
 import { runProgram } from '../shared/lab/program';
 import { programRule, writeProgram } from '../server/ai/programs';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -9,9 +9,11 @@ import type { RoomState, TextElement } from '../shared/types';
 const room = (elements: unknown[] = []): RoomState => ({ code: 'T', subject: 'Πληροφορική', language: 'el', currentPageId: 'p', pages: [{ id: 'p', title: '', elements }] } as unknown as RoomState);
 const code = (text: string, id = 'c1'): TextElement => ({ id, kind: 'text', x: 60, y: 84, text, color: '#000', fontSize: 30, code: 'glossa', createdAt: 1 } as TextElement);
 const say = (words: string, r = room()) => programRule(words, r);
-afterEach(() => setJsonAIForTests(null));
+afterEach(() => { setJsonAIForTests(null); looks.length = 0; verdicts.length = 0; });
 /** One answer after the other; the requests it was given are kept. */
-const replies = (...all: unknown[]) => { const asked: string[] = []; setJsonAIForTests((async (p: { userPrompt: string }) => { asked.push(p.userPrompt); return { raw: all.shift(), providerUsed: 'anthropic' }; }) as never); return asked; };
+const replies = (...all: unknown[]) => { const asked: string[] = []; setJsonAIForTests((async (p: { userPrompt: string }) => { if (/right answer\?$/.test(p.userPrompt)) { looks.push(p.userPrompt); return { raw: { wrong: verdicts.shift() ?? '' }, providerUsed: 'anthropic' }; } asked.push(p.userPrompt); return { raw: all.shift(), providerUsed: 'anthropic' }; }) as never); return asked; };
+/** What the second look was given, and what it says next. */
+const looks: string[] = [], verdicts: string[] = [];
 
 const SHOPS = ['ΠΡΟΓΡΑΜΜΑ Πωλήσεις_έτους', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΚΕΡΑΙΕΣ: i, j, κατάστημα, ΜΕΓΙΣΤΟ', 'ΠΡΑΓΜΑΤΙΚΕΣ: Σ, Τ_ΚΑΤ[2], θ[2, 3]', 'ΑΡΧΗ', 'Για i από 1 μέχρι 2', 'Σ ← 0', 'Για j από 1 μέχρι 3', 'ΔΙΑΒΑΣΕ θ[i, j]', 'Σ ← Σ + θ[i, j]', 'Τέλος_επανάληψης', 'Τ_ΚΑΤ[i] ← Σ', 'Τέλος_επανάληψης', 'ΜΕΓΙΣΤΟ ← Τ_ΚΑΤ[1]', 'κατάστημα ← 1', 'Αν Τ_ΚΑΤ[2] > ΜΕΓΙΣΤΟ τότε', 'ΜΕΓΙΣΤΟ ← Τ_ΚΑΤ[2]', 'κατάστημα ← 2', 'Τέλος_αν', "ΓΡΑΨΕ 'Σ και θ: ', κατάστημα, ' με ', ΜΕΓΙΣΤΟ", 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'];
 
@@ -88,4 +90,38 @@ test('clearer names are given to the program on the slide, one by name or all of
   }
   for (const words of ['μετονόμασε τη μεταβλητή x σε ηλικία', 'άλλαξε το όνομα της μεταβλητής x σε ηλικία', 'άλλαξε το x σε ηλικία']) assert.match(say(words, here)?.text ?? '', /Διάβασε ηλικία\n {3}Εμφάνισε ηλικία/, words);
   assert.match(say('rename x to age', here)!.text!, /Διάβασε age\n {3}Εμφάνισε age/);
+});
+
+const RUNNERS = (...middle: string[]) => ['ΠΡΟΓΡΑΜΜΑ Τρεις_πρώτοι', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΚΕΡΑΙΕΣ: i, j, πλήθος', 'ΠΡΑΓΜΑΤΙΚΕΣ: χρόνος[8], χρόνος_προσωρινός', 'ΧΑΡΑΚΤΗΡΕΣ: όνομα[8], όνομα_προσωρινό', 'ΑΡΧΗ', 'ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 8', 'ΔΙΑΒΑΣΕ όνομα[i], χρόνος[i]', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', ...middle, 'ΓΙΑ i ΑΠΟ 1 ΜΕΧΡΙ 3', 'ΓΡΑΨΕ όνομα[i]', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'];
+const SORTED = RUNNERS('ΓΙΑ i ΑΠΟ 2 ΜΕΧΡΙ 8', 'ΓΙΑ j ΑΠΟ 8 ΜΕΧΡΙ i ΜΕ_ΒΗΜΑ -1', 'ΑΝ χρόνος[j-1] > χρόνος[j] ΤΟΤΕ', 'χρόνος_προσωρινός ← χρόνος[j-1]', 'χρόνος[j-1] ← χρόνος[j]', 'χρόνος[j] ← χρόνος_προσωρινός', 'όνομα_προσωρινό ← όνομα[j-1]', 'όνομα[j-1] ← όνομα[j]', 'όνομα[j] ← όνομα_προσωρινό', 'ΤΕΛΟΣ_ΑΝ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ', 'ΤΕΛΟΣ_ΕΠΑΝΑΛΗΨΗΣ');
+
+test('a program that runs and gives a wrong answer is written again, and the teacher is told when it stays so', async () => {
+  const step = { kind: 'write_program', text: 'διαβάζει ονόματα και χρόνους 8 δρομέων και εμφανίζει τους τρεις πρώτους', program: 'program' } as const, says = 'Εμφανίζει τους τρεις που δόθηκαν πρώτοι, όχι τους ταχύτερους.';
+  verdicts.push(says);
+  const asked = replies({ lines: RUNNERS(), reply: '' }, { lines: SORTED, reply: '' });
+  const out = await writeProgram({ ...step }, room());
+  assert.equal(asked.length, 2);
+  assert.ok(asked[1].includes(says));
+  // It is given what was typed in and what was really shown.
+  assert.match(looks[0], /Typed in, in order: Άννα, \d+, .*\n\nIt showed:\nΆννα\n/);
+  assert.match(out.text!, /ΑΝ χρόνος\[j-1\] > χρόνος\[j\] ΤΟΤΕ/);
+  assert.equal(out.teacherNote, undefined);
+  // The variable that nothing uses is gone.
+  assert.match(out.text!, /ΑΚΕΡΑΙΕΣ: i, j\n/);
+  verdicts.push(says);
+  replies({ lines: RUNNERS(), reply: '' }, { lines: [], reply: '' });
+  const same = await writeProgram({ ...step }, room());
+  assert.ok(same.text && same.teacherNote!.includes(says));
+  // Three commands one after the other are not looked at a second time.
+  looks.length = 0;
+  replies({ lines: ['ΠΡΟΓΡΑΜΜΑ Διπλάσιο', 'ΜΕΤΑΒΛΗΤΕΣ', 'ΑΚΕΡΑΙΕΣ: αριθμός', 'ΑΡΧΗ', 'ΔΙΑΒΑΣΕ αριθμός', 'ΓΡΑΨΕ αριθμός * 2', 'ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ'], reply: '' });
+  await writeProgram({ kind: 'write_program', text: 'το διπλάσιο ενός αριθμού', program: 'program' }, room());
+  assert.equal(looks.length, 0);
+});
+
+test('only what is used is declared', () => {
+  const two = `ΠΡΟΓΡΑΜΜΑ Δοκιμή\nΜΕΤΑΒΛΗΤΕΣ\n   ΑΚΕΡΑΙΕΣ: i, μήνας, ηλικία\n   ΛΟΓΙΚΕΣ: βρέθηκε\nΑΡΧΗ\n   ΔΙΑΒΑΣΕ ηλικία\n   ΚΑΛΕΣΕ Δείξε(ηλικία)\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\nΔΙΑΔΙΚΑΣΙΑ Δείξε(έτη)\nΜΕΤΑΒΛΗΤΕΣ\n   ΑΚΕΡΑΙΕΣ: έτη, i\nΑΡΧΗ\n   ΓΡΑΨΕ 'i: ', έτη\nΤΕΛΟΣ_ΔΙΑΔΙΚΑΣΙΑΣ`;
+  const none = "ΠΡΟΓΡΑΜΜΑ Χαιρετισμός\nΜΕΤΑΒΛΗΤΕΣ\n   ΧΑΡΑΚΤΗΡΕΣ: όνομα\nΑΡΧΗ\n   ΓΡΑΨΕ 'Γεια'\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ";
+  assert.equal(usedOnly(none), none.replace('ΜΕΤΑΒΛΗΤΕΣ\n   ΧΑΡΑΚΤΗΡΕΣ: όνομα\n', ''), 'no heading with nothing under it');
+  assert.equal(usedOnly(two), two.replace('i, μήνας, ηλικία\n   ΛΟΓΙΚΕΣ: βρέθηκε', 'ηλικία').replace('έτη, i', 'έτη'));
 });

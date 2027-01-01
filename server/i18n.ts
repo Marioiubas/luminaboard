@@ -474,6 +474,7 @@ const EL_EXACT: Record<string, string> = {
   'I didn’t catch a command.': 'Δεν κατάλαβα κάποια εντολή.',
   'Which row or column should I colour?': 'Ποια γραμμή ή στήλη να χρωματίσω;',
   'I couldn’t tell which table or chart to change.': 'Δεν κατάλαβα ποιον πίνακα ή ποιο γράφημα να αλλάξω.',
+  'That left it as it was, so nothing was changed. Say it another way.': 'Έμεινε όπως ήταν, οπότε δεν άλλαξε τίποτα. Πείτε το αλλιώς.',
   'What should go in it?': 'Τι να γράψω μέσα;',
   'I couldn’t lay that out. A chart needs a number for every label.': 'Δεν μπόρεσα να το στήσω. Ένα γράφημα θέλει έναν αριθμό για κάθε όνομα.',
 };

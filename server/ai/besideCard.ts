@@ -38,7 +38,8 @@ export function stepWithoutPlace(step: VoiceAction, room: RoomState): VoiceActio
  * «Γράψε δίπλα γιατί σταθεροποιείται η ταχύτητα», "write next to it that …": beside what, is not said. The place is no part of
  * the text. «Γράψε το βιβλίο είναι δίπλα» is dictated.
  */
-const ASIDE = '(?:(?:ακριβωσ |απο |εκει |right |just )?(?:διπλα|στο πλαι|πλαι)(?: (?:του|τησ|σ αυτο|σε αυτο|σε αυτη(?:ν)?)(?= ))?|(?:right |just )?(?:next to|beside|alongside) (?:it|this|that)|to the side|at the side|on the side)';
+// «Διπλά συνδεδεμένη λίστα» is no place, though it folds like one.
+const ASIDE = '(?:(?:ακριβωσ |απο |εκει |right |just )?(?:διπλα(?! συνδεδεμεν)|στο πλαι|πλαι)(?: (?:του|τησ|σ αυτο|σε αυτο|σε αυτη(?:ν)?)(?= ))?|(?:right |just )?(?:next to|beside|alongside) (?:it|this|that)|to the side|at the side|on the side)';
 const FIRST = new RegExp(`^((?:(?:λουμινα|lumina)[, ]+)?(?:γραψε|γραψεισ|σημειωσε|σχεδιασε|ζωγραφισε|write|note|draw|sketch)(?: (?:μου|μασ|τουσ|me|us|down))?) ${ASIDE}[:,]? +(?!(?:στο|στη|στην|στον|στα|στισ|στουσ|σε|απο|με|of)(?!\\p{L}))(?=\\S)`, 'u');
 const LAST = new RegExp(`^(?:(?:λουμινα|lumina)[, ]+)?(?:γραψε|γραψεισ|σημειωσε|write)(?: (?:μου|μασ|τουσ|me|us|down))? .*\\S,? ${ASIDE}[.!]?$`, 'u');
 export function withoutAside(text: string): string | null {

@@ -244,6 +244,8 @@ export function inGlossa(code: string): string | null {
 }
 
 const NUMBERS = [5, 8, 3, 12, 7, 10, 4, 9, 6, 2, 15, 11, 14, 1, 13];
+/** As many values as a class types in: 20 names with a mark in 5 lessons each. */
+const MOST_INPUT = 130;
 const WORDS = ['Άννα', 'Νίκος', 'Ελένη', 'Γιώργος', 'Μαρία', 'Πέτρος'];
 const HELPER = 'βοηθητική_τιμή';
 /** What a whole array is filled with when nothing is said; in order for a binary search, which needs it so. */
@@ -320,7 +322,7 @@ export function runProgram(text: string, given: Given = {}): ProgramRun | null {
   for (const last of [null, ...ends, '0', '-1', 'ΤΕΛΟΣ']) {
     const input = [...typed];
     let result = runGlossa(made.source, input);
-    for (let n = 0; result.needsInput && n < 60; n++) {
+    for (let n = 0; result.needsInput && n < MOST_INPUT; n++) {
       const waits = lines[(result.events[result.events.length - 1]?.line ?? 1) - 1] ?? '', name = foldWord(/^\s*\S+\s+([\p{L}\p{N}_]+)/u.exec(waits)?.[1] ?? '');
       const extra = input.length - typed.length;
       input.push(last !== null && extra >= Math.max(0, 4 - typed.length) ? last : words.has(name) ? WORDS[extra % WORDS.length] : String(pool[extra % pool.length]));

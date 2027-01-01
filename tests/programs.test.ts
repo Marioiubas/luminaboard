@@ -200,9 +200,9 @@ test('a program written by the AI is run, and written again when it stops', asyn
   try {
     const out = await writeProgram({ kind: 'write_program', text: 'διαβάζει έναν αριθμό και τον εμφανίζει αν είναι θετικός' }, room());
     // The third asks only for a better name than «χ»; none came, and it stays.
-    assert.equal(asked.length, 3);
+    assert.equal(asked.filter((a) => !/right answer\?$/.test(a)).length, 3);
     assert.match(asked[1], /does not run/);
-    assert.match(asked[2], /Names to change: χ$/);
+    assert.match(asked[asked.length - 1], /Names to change: χ$/);
     assert.equal(out.text, 'Αλγόριθμος Δοκιμή\n   Διάβασε χ\n   Αν χ > 0 τότε\n      Εμφάνισε χ\n   Τέλος_αν\nΤέλος Δοκιμή');
     assert.equal(out.teacherNote, undefined);
   } finally { setJsonAIForTests(null); }
@@ -213,7 +213,7 @@ test('a greatest value that starts from 0 is written again', async () => {
   const zero = of(['μ ← 0', 'Διάβασε θ']), first = of(['Διάβασε θ', 'μ ← θ']);
   for (const [replies, note] of [[[zero, first], /^$/], [[zero, zero], /«μ» ξεκινά από το 0/]] as const) {
     let n = 0;
-    setJsonAIForTests(async (req) => (/Names to change/.test(req.userPrompt) ? { raw: { names: [] } } : { raw: { lines: replies[n++], reply: '' } }) as never);
+    setJsonAIForTests(async (req) => (/Names to change|right answer\?$/.test(req.userPrompt) ? { raw: { names: [], wrong: '' } } : { raw: { lines: replies[n++], reply: '' } }) as never);
     try {
       const out = await writeProgram({ kind: 'write_program', text: 'διαβάζει θερμοκρασίες μέχρι το 0 και εμφανίζει τη μεγαλύτερη' }, room());
       assert.equal(n, 2);
