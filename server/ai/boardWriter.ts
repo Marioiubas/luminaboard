@@ -18,8 +18,8 @@ import { currentAIContext } from '../aiContext';
 import { layoutSpec } from './diagramEngine';
 import { either, fields, list, text, whole, yesNo } from './jsonSchema';
 import { runConfiguredJsonAI } from './providerRunner';
-import { programsIn } from '../../shared/lab/program';
-import { englishTerms, glossaSlips, schoolTerms, withoutEnglishTwin } from './schoolTerms';
+import { isGlossa, programsIn } from '../../shared/lab/program';
+import { englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from './schoolTerms';
 import { parseMath, variablesIn } from '../../shared/math/equivalence';
 import { checkSteps } from '../../shared/math/steps';
 import { numberOf } from '../../shared/math/study';
@@ -316,9 +316,10 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     }
   }
   const blocks: CopilotBlock[] = [];
-  const written = new Set<string>();
+  const written = new Set<string>(), bare = new Set<CopilotBlock>();
   // A formula is written once, however many sentences lead to it.
-  const formula = (latex: string) => {
+  const formula = (given: string) => {
+    const latex = terms ? withDiv(given) : given;
     const key = onceKey(latex);
     if (written.has(key)) return;
     written.add(key);
@@ -338,7 +339,7 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
   }
   for (const raw of given) {
     const b = (raw && typeof raw === 'object' ? raw : {}) as { type?: unknown; content?: unknown };
-    const said = typeof b.content === 'string' ? b.content.trim() : '';
+    const plain = typeof b.content === 'string' ? b.content.trim() : '', said = terms ? wellAccented(plain) : plain;
     const content = greek ? said : pointDecimals(said);
     if (!content) continue;
     if (b.type === 'math') {
@@ -348,18 +349,25 @@ export async function writeNotes(step: VoiceAction, room: RoomState, unit?: Note
     }
     const parts = terms && b.type !== 'heading' ? programsIn(content) : [];
     if (parts.some((p) => p.code)) {
-      for (const p of parts) blocks.push(p.code ? { type: 'text', content: p.s, code: 'glossa' } : { type: 'text', content: wholeSentences(finalSigmas(plainSubscripts(richTextToUnicode(p.s))), 700) });
+      for (const p of parts) {
+        if (p.code && !isGlossa(p.s)) {
+          // Not shown to a class as ΓΛΩΣΣΑ; nor the words that announce it.
+          if (/:\s*$/.test(blocks[blocks.length - 1]?.content ?? '') && blocks[blocks.length - 1].type !== 'heading') blocks.pop();
+          if (blocks[blocks.length - 1]?.type === 'heading') bare.add(blocks[blocks.length - 1]);
+        } else blocks.push(p.code ? { type: 'text', content: p.s, code: 'glossa' } : { type: 'text', content: wholeSentences(finalSigmas(plainSubscripts(richTextToUnicode(p.s))), 700) });
+      }
       continue;
     }
     keepSentences(noteSentence(content), written).forEach((part, i) => {
       if (part.math) return formula(greek ? toGreekNotation(part.s) : part.s);
       // Text on the board is plain: formulas inside a sentence are written with real symbols.
       // Without the arrow over a vector: many fonts draw it as a box, and the formula beside it shows it.
-      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '');
+      const words = finalSigmas(plainSubscripts(richTextToUnicode(greek ? part.s.replace(/\$([^$]+)\$/g, (_m, l: string) => `$${toGreekNotation(l)}$`) : part.s))).replace(/\u20D7/g, '').replace(/(log|ln) (?=[₀-₉])/g, '$1');
       const type = i || b.type === 'example' ? 'text' : b.type === 'heading' ? 'heading' : b.type === 'bullet' ? 'bullet' : 'text';
       blocks.push({ type, content: b.type === 'example' ? wholeSentences(words, 900) : wholeSentences(words, task ? 900 : 420).replace(/^[•\-–]\s+/, '') });
     });
   }
+  for (let i = blocks.length - 1; i >= 0; i--) if (bare.has(blocks[i]) && (blocks[i + 1]?.type ?? 'heading') === 'heading') blocks.splice(i, 1);
   if (!blocks.length) return { kind: 'none', reply: (typeof ai.raw.reply === 'string' && ai.raw.reply.trim().slice(0, 300)) || 'Notes about what?' };
   const named = (typeof ai.raw.title === 'string' && ai.raw.title.trim()) || topic;
   const title = finalSigmas(richTextToUnicode(terms ? withoutEnglishTwin(named) : named)).slice(0, 90);

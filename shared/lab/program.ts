@@ -184,6 +184,18 @@ export function programsIn(text: string): { code: boolean; s: string }[] {
   return out;
 }
 
+/** Lines that only show the form of a command: «εντολές», «<συνθήκη>», «…». */
+const FORM = /^\s*(?:<[^<>]+>|\.{3}|…|(?:εντολ|δηλώσ|ομάδα|τμήμα)[^←]*)\s*$/imu;
+
+/** Whether a program, a subprogram or a piece of one is really written in ΓΛΩΣΣΑ (or shows the form of its commands). */
+export function isGlossa(code: string): boolean {
+  if (/(?<![\p{L}\p{N}_])[\p{L}_][\p{L}\p{N}_]*\.\p{L}/u.test(code.replace(/'[^']*'/g, ''))) return false; // «κόμβος.δεδομένα»: it has no records
+  if (FORM.test(code)) return true;
+  const first = wordsOf(code.split('\n')[0])[0] ?? '';
+  if (first === 'ΑΛΓΟΡΙΘΜΟΣ' || first === 'ΠΡΟΓΡΑΜΜΑ') return isProgram(code) || isProgram(mendGlossa(code));
+  return first === 'ΣΥΝΑΡΤΗΣΗ' || first === 'ΔΙΑΔΙΚΑΣΙΑ' ? isProgram(`ΠΡΟΓΡΑΜΜΑ Κύριο\nΑΡΧΗ\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ\n\n${code}`) : isProgram(`Αλγόριθμος Κύριος\n${code}\nΤέλος Κύριος`);
+}
+
 const NUMBERS = [5, 8, 3, 12, 7, 10, 4, 9, 6, 2, 15, 11, 14, 1, 13];
 const WORDS = ['Άννα', 'Νίκος', 'Ελένη', 'Γιώργος', 'Μαρία', 'Πέτρος'];
 const HELPER = 'βοηθητική_τιμή';
