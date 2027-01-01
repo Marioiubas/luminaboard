@@ -102,6 +102,11 @@ export class SpeechGate {
     if (this.held.length < MAX_HELD) this.held.push(r);
   }
 
+  /** What was said in this turn, as far as it is written down, and how long ago its last piece came. Null: nothing yet. */
+  saidNow(): { words: string; quietFor: number } | null {
+    return this.wordsThisTurn && this.words.trim() ? { words: this.words, quietFor: this.now() - this.wordsAt } : null;
+  }
+
   /** Was she called by name just now, or does she wait for an answer to her own question? */
   called(): boolean {
     const at = this.now();

@@ -25,7 +25,7 @@ import { roomManager } from './roomManager';
 import { studentIdFor } from './students';
 import { isJournalId, isJournaled, readJournalTag } from '../shared/opJournal';
 import { createLiveNotesController } from './liveNotesController';
-import { interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
+import { finishVoiceSteps, heardAction, interpretVoiceCommand, VOICE_COMMAND_BUDGET_MS } from './ai/voiceCommandEngine';
 import { isAbortError, withAbortSignal } from './ai/abortScope';
 import { MAX_VOICE_COMMAND_CHARS } from '../shared/voiceTools';
 import type { VoiceQuizData } from './ai/voiceLookups';
@@ -39,11 +39,13 @@ import { sanitizeSyncState } from '../shared/lab/widget';
 import { exerciseResults } from './exerciseResults';
 import { GarbledReplyError } from './ai/jsonHelper';
 import { getTeacherPrefs } from './schoolMemory';
-import { RealtimeSession, readToolResult } from './ai/liveSession';
+import { RealtimeSession, SLOW_TOOL_KINDS, readToolResult } from './ai/liveSession';
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
-import { finishVoiceSteps } from './ai/voiceCommandEngine';
+import { askedIn, exactlySaid, inTheLanguageTaught, isNodes } from './ai/spokenWords';
+import { isInformatics } from '../shared/informatics';
+import { withoutName } from '../shared/wakePhrase';
 import { learningFor, runVoiceLookups } from './ai/voiceLookups';
 import { describeChecks } from './exam/checks';
 import { classChecks, classLearningReport, describeClassLearning } from './learningReport';
@@ -321,6 +323,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
     }
     let lastCtx: VoiceBoardContext | null = null;
     const aiCtx = () => roomManager.getAIContext(roomCode);
+    const pointedAt = () => ({ selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), lab: realtimeLab.get(target) });
     // The screen the session talks to; it changes when a reconnected screen takes the session back.
     let target = ws;
     const session = new RealtimeSession(
@@ -343,9 +346,31 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           lastCtx = ctx;
           return { text: ctx.text, signature: createHash('sha1').update(ctx.text).digest('base64') };
         },
-        finishStep: async (step, signal) => {
+        informatics: () => { const room = roomManager.getRoom(roomCode); return Boolean(room && isInformatics(room)); },
+        exactly: (heard) => {
+          const room = roomManager.getRoom(roomCode);
+          return room ? exactlySaid(heard, room, pointedAt()) : null;
+        },
+        quick: (words) => {
+          const room = roomManager.getRoom(roomCode);
+          const action = room ? heardAction(exactlySaid(words, room, pointedAt()) ?? words, [], room, pointedAt()).action : null;
+          return Boolean(action && (!SLOW_TOOL_KINDS.has(action.kind) || (room && isNodes(action, room))));
+        },
+        asSaid: async (words, heard, signal) => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
+          const page = room.pages.find((p) => p.id === room.currentPageId);
+          const text = isInformatics(room) ? askedIn(words, room) : words;
+          const run = async () => (await interpretVoiceCommand({
+            text, alsoHeard: heard && heard !== words ? [withoutName(heard)] : undefined, room, ...pointedAt(), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), files: filesOf(roomCode),
+            handwriting: page ? () => handwritingFor(roomCode, page.id, inkKey(page.elements), writingWait(text, page.elements, false)) : undefined,
+          })).steps;
+          return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
+        },
+        finishStep: async (picked, signal, heard = '') => {
+          const room = roomManager.getRoom(roomCode);
+          if (!room) return [];
+          const step = inTheLanguageTaught(picked, heard, room);
           const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target), lab: realtimeLab.get(target) });
           const run = () =>
             finishVoiceSteps([step], { text: '', room, selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);

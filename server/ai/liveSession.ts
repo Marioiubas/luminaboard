@@ -5,8 +5,9 @@ import type { VoiceAction } from '../../shared/types';
 import { VOICE_TOOLS, sanitizeVoiceStep, type VoiceTool } from '../../shared/voiceTools';
 import { VOICE_LOOKUPS } from '../../shared/voiceLookups';
 import type { RealtimeToolResult, RealtimeServerMessage } from '../../shared/realtime';
-import { REALTIME_PROMPT } from '../prompts/liveLesson';
+import { REALTIME_INFORMATICS, REALTIME_PROMPT } from '../prompts/liveLesson';
 import { SpeechGate } from './speechGate';
+import { wordsDecide } from './spokenWords';
 
 /**
  * Phase 18: Lumina as one continuous voice session (Gemini Live). The teacher's microphone audio
@@ -77,6 +78,9 @@ export const SLOW_TOOL_WAIT_MS = 100_000;
 export const IDLE_CLOSE_MS = 100_000;
 /** How long a call waits for the teacher's words with her name, which can be written down after it. */
 const LATE_NAME_MS = 1500;
+/** The teacher's words may be written down after the call: how long they are waited for, and the pause that means they are complete. */
+const LATE_WORDS_MS = 1200;
+const WORDS_COMPLETE_MS = 350;
 /** Fallback: board updates are checked this often (changes in the room also push one, see roomChanged). */
 export const CONTEXT_EVERY_MS = 8_000;
 /** Phase 21: a change in the room is sent to Lumina after this short pause (bursts become one update). */
@@ -118,11 +122,15 @@ function paramSchema(p: NonNullable<VoiceTool['params']>[number]): GeminiSchema 
   }
 }
 
-/** The board tools, in the shape Gemini Live expects, plus look_up (read-only, answered here). */
-export function buildRealtimeTools(): GeminiFunctionDeclaration[] {
+/**
+ * The board tools, in the shape Gemini Live expects, plus as_said (the teacher's words, for the app's
+ * own reader of commands) and look_up (read-only, answered here).
+ */
+export function buildRealtimeTools(informatics = false): GeminiFunctionDeclaration[] {
   const out: GeminiFunctionDeclaration[] = [];
   for (const tool of VOICE_TOOLS) {
-    if (NOT_OFFERED.has(tool.kind)) continue;
+    // In a lesson of informatics programs go through as_said, which knows the language that is taught.
+    if (NOT_OFFERED.has(tool.kind) || (informatics && tool.kind === 'write_program')) continue;
     const params = tool.params || [];
     const decl: GeminiFunctionDeclaration = {
       name: tool.kind,
@@ -139,6 +147,13 @@ export function buildRealtimeTools(): GeminiFunctionDeclaration[] {
     }
     out.push(decl);
   }
+  out.push({
+    name: 'as_said',
+    description:
+      'Hands the teacher\'s command to the app\'s own reader, which knows every command of the board, sees what is on the slide and does the whole of it. words = the command in the teacher\'s own words and language, complete, every word spelled correctly and numbers as digits, without your name. Use it when no other tool fits what was said exactly, when you are not sure which one does, and always before saying you cannot do something.',
+    behavior: 'NON_BLOCKING',
+    parameters: { type: 'OBJECT', properties: { words: { type: 'STRING', description: 'the command as the teacher said it' } }, required: ['words'] },
+  });
   out.push({
     name: 'look_up',
     description: `Read details the board update does not have. kind is one of: ${VOICE_LOOKUPS.map((l) => `${l.kind} (${l.does})`).join('; ')}.`,
@@ -164,7 +179,15 @@ export interface RealtimeHost {
   /** Board summary as Lumina should see it now; the same refs resolve the next tool call. */
   boardSummary(): { text: string; signature: string } | null | Promise<{ text: string; signature: string } | null>;
   /** Checks and finishes one step against the board summary last sent (refs, names, solutions). */
-  finishStep(step: VoiceAction, signal?: AbortSignal): Promise<VoiceAction[]>;
+  finishStep(step: VoiceAction, signal?: AbortSignal, heard?: string): Promise<VoiceAction[]>;
+  /** Runs the teacher's own words (`words` as the model understood them, `heard` as they were written down), like a typed command. */
+  asSaid?(words: string, heard: string, signal?: AbortSignal): Promise<VoiceAction[]>;
+  /** Are these words something the app does at once, without an AI call? */
+  quick?(words: string): boolean;
+  /** The command in what was heard, when the app knows exactly what it does: it goes before the tool the model picked. */
+  exactly?(heard: string): string | null;
+  /** Is this a lesson of informatics? Its words are listened for, its rules told, and its commands done by their words. */
+  informatics?(): boolean;
   /** Runs read-only look-ups. */
   lookUp(raw: unknown): string | Promise<string>;
   /** Counts AI use against the school; throws when the allowance is used up. */
@@ -217,8 +240,8 @@ const LEAKED_NOTES = /<ctrl\d+>|<\/?(?:thought|think|tool_call)>|developer instr
  * How Gemini should listen: the languages of the lesson, the words to expect, and a little more patience than
  * usual, so «σχεδίασε έναν κύκλο … με ακτίνα 3» stays one command and the first syllable of «Λούμινα» is not lost.
  */
-const hearing = (lang: 'el' | 'en') => ({
-  inputAudioTranscription: { languageCodes: speechLanguages(lang), customVocabulary: speechVocabulary(lang) },
+const hearing = (lang: 'el' | 'en', informatics: boolean) => ({
+  inputAudioTranscription: { languageCodes: speechLanguages(lang), customVocabulary: speechVocabulary(lang, informatics) },
   realtimeInputConfig: { automaticActivityDetection: { endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 300, silenceDurationMs: 700 } },
 });
 
@@ -269,6 +292,10 @@ export class RealtimeSession {
   );
   /** Slow jobs asked for in this turn: the model sometimes sends the same call twice. */
   private askedThisTurn = new Set<string>();
+  /** The whole sentence of this turn was carried out by its own words: what else the model made of it is not done as well. */
+  private sentenceDone = false;
+  /** A command she passed on in words was carried out in this turn. */
+  private partDone = false;
 
   constructor(
     private host: RealtimeHost,
@@ -313,14 +340,15 @@ export class RealtimeSession {
     const tuned = !RealtimeSession.plainHearing;
     ws.on('open', () => {
       const lang = this.host.language();
+      const informatics = lang !== 'en' && Boolean(this.host.informatics?.());
       const setup: Record<string, unknown> = {
         model: `models/${this.opts.model || process.env.GEMINI_LIVE_MODEL || DEFAULT_LIVE_MODEL}`,
         generationConfig: { responseModalities: ['AUDIO'] },
         systemInstruction: {
-          parts: [{ text: `${REALTIME_PROMPT}\n\nThe teacher's language: ${lang === 'en' ? 'English' : 'Greek'}.` }],
+          parts: [{ text: `${REALTIME_PROMPT}\n\nThe teacher's language: ${lang === 'en' ? 'English' : 'Greek'}.${informatics ? `\n\n${REALTIME_INFORMATICS}` : ''}` }],
         },
-        tools: [{ functionDeclarations: buildRealtimeTools() }],
-        ...(tuned ? hearing(lang === 'en' ? 'en' : 'el') : { inputAudioTranscription: {} }),
+        tools: [{ functionDeclarations: buildRealtimeTools(informatics) }],
+        ...(tuned ? hearing(lang === 'en' ? 'en' : 'el', informatics) : { inputAudioTranscription: {} }),
         outputAudioTranscription: {},
         contextWindowCompression: { slidingWindow: {} },
         sessionResumption: this.resumeHandle ? { handle: this.resumeHandle } : {},
@@ -395,6 +423,7 @@ export class RealtimeSession {
       if (content.turnComplete) {
         this.gate.turnDone();
         this.askedThisTurn.clear();
+        this.sentenceDone = this.partDone = false;
         this.host.send({ type: 'rt:turn_done' });
         // A new turn starts fresh: an unfinished step only blocks the calls made with it.
         this.blockedBy = null;
@@ -420,7 +449,9 @@ export class RealtimeSession {
 
   /** Sends a call to its lane: instant and background calls do not wait in the queue. */
   private dispatch(fc: FunctionCall): void {
-    const lane = laneFor(fc.name);
+    const words = fc.args?.words;
+    // What the app does at once keeps its place in the queue; what needs an AI call lands on its own.
+    const lane = fc.name === 'as_said' ? (typeof words === 'string' && this.host.quick?.(words) ? 'interactive' : 'background') : laneFor(fc.name);
     const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController() };
     this.counts.toolCalls++;
     if (this.heardAt) this.trace.add('speech_to_tool_call', Date.now() - this.heardAt);
@@ -463,7 +494,7 @@ export class RealtimeSession {
     if (this.cancelled.has(fc.id)) return;
     const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
     // A slow tool's answer arrives after Lumina moved on: she says it when she is free.
-    if (SLOW_TOOL_KINDS.has(fc.name)) response.scheduling = 'WHEN_IDLE';
+    if (SLOW_TOOL_KINDS.has(fc.name) || fc.name === 'as_said') response.scheduling = 'WHEN_IDLE';
     // After a failure the same request is a new try, not a repeat.
     if (result.status === 'failed' || result.status === 'cancelled') this.askedThisTurn.delete(`${fc.name} ${JSON.stringify(fc.args || {})}`);
     // A look-up only reads: whether its answer is said aloud depends on who was asked.
@@ -509,14 +540,31 @@ export class RealtimeSession {
       this.askedThisTurn.add(key);
     }
     this.gate.acted();
-    const step = sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
-    if (step.kind === 'none') {
+    const words = fc.name === 'as_said' && typeof fc.args?.words === 'string' ? fc.args.words.trim().slice(0, 600) : '';
+    const exact = wordsDecide(fc.name) ? await this.exactWords(words) : undefined;
+    if (!this.isOpen || this.cancelled.has(fc.id)) return;
+    // What was heard is one command as a whole, and her own reading of it has been carried out: that was it.
+    const again = exact && (exact.own ? this.askedThisTurn.has(`exact ${exact.command}`) : this.partDone);
+    if (again || (this.sentenceDone && !exact?.own && wordsDecide(fc.name))) {
+      this.respond(fc, { status: 'done', summary: 'The step before already did everything this sentence asked for. Do not call it again.' });
+      return;
+    }
+    if (exact) {
+      this.askedThisTurn.add(`exact ${exact.command}`);
+      // Words of its own are one part of the sentence; what was heard is all of it.
+      if (exact.own) this.partDone = true;
+      else this.sentenceDone = true;
+    }
+    const heard = this.gate.saidNow()?.words ?? '';
+    const command = this.host.asSaid ? exact?.command ?? words : '';
+    const step = command ? null : sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
+    if (step?.kind === 'none') {
       this.respond(fc, { status: 'failed', summary: step.reply || 'Not a board action.', error: 'invalid' });
       return;
     }
     let steps: VoiceAction[];
     try {
-      steps = await this.host.finishStep(step, record.abort.signal);
+      steps = step ? await this.host.finishStep(step, record.abort.signal, heard) : await this.host.asSaid!(command, heard, record.abort.signal);
     } catch (err) {
       if (record.abort.signal.aborted) return;
       this.respond(fc, { status: 'failed', summary: 'Could not prepare that.', error: err instanceof Error ? err.message : 'error' });
@@ -531,9 +579,14 @@ export class RealtimeSession {
       if (!background) this.blockedBy = fc.name;
       return;
     }
+    // An answer in words («Υπερχείλιση: η στοίβα είναι γεμάτη.»): she says it, nothing changes on the board.
+    if (steps.every((s) => s.kind === 'answer')) {
+      this.respond(fc, { status: 'done', summary: `Nothing changed on the board. Tell the teacher exactly this: ${steps.map((s) => s.reply ?? '').join(' ')}` });
+      return;
+    }
     const callId = record.callId;
     const sentAt = Date.now();
-    const wait = SLOW_TOOL_KINDS.has(fc.name) ? (this.opts.slowToolWaitMs ?? SLOW_TOOL_WAIT_MS) : (this.opts.toolWaitMs ?? TOOL_WAIT_MS);
+    const wait = background || SLOW_TOOL_KINDS.has(fc.name) ? (this.opts.slowToolWaitMs ?? SLOW_TOOL_WAIT_MS) : (this.opts.toolWaitMs ?? TOOL_WAIT_MS);
     const result = await new Promise<RealtimeToolResult>((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(callId);
@@ -555,6 +608,22 @@ export class RealtimeSession {
     this.respond(fc, result);
     // The board changed: Lumina gets the new summary (and new refs) before her next call.
     await this.sendContext(false).catch(() => undefined);
+  }
+
+  /** What the teacher's words do exactly, once they are all written down; else the words the model passed on. */
+  private async exactWords(words: string): Promise<{ command: string; own: boolean } | undefined> {
+    const exactly = this.host.informatics?.() && this.host.exactly;
+    if (!exactly) return undefined;
+    const known = words ? exactly(words) : null;
+    if (known) return { command: known, own: true };
+    for (let waited = 0; waited < LATE_WORDS_MS; waited += 50) {
+      const said = this.gate.saidNow();
+      if (said && said.quietFor >= WORDS_COMPLETE_MS) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const said = this.gate.saidNow();
+    const command = said ? exactly(said.words) : null;
+    return command ? { command, own: false } : undefined;
   }
 
   /** The teacher's screen reports what a tool call really did. */
