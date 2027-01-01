@@ -9,6 +9,9 @@ const SMALL = 0.7; // indices, exponents, \tfrac
 const PLAIN_LINE = 1.24; // a row is never lower than a line of text
 
 function heightOf(latex: string): number {
+  // Lines one under the other without \begin…: each has a height of its own.
+  const lines = /\\begin(?![a-zA-Z])|\\left(?![a-zA-Z])/.test(latex) ? [] : latex.split(/\\\\(?![a-zA-Z])/).filter((l) => l.trim());
+  if (lines.length > 1) return lines.reduce((sum, l) => sum + heightOf(l), 0);
   let up = 0;
   let down = 0;
   for (const m of latexToHtml(latex, { display: true }).matchAll(/class="(?:katex-)?strut" style="height:([\d.]+)em;(?:\s*vertical-align:(-?[\d.]+)em;)?"/g)) {

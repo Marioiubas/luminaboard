@@ -226,6 +226,15 @@ run(async () => {
   check('a program inside the notes keeps its lines and colours, and what ΓΛΩΣΣΑ does not have is asked for again', fn && /\n {3}Εμβαδόν ← α \* β\n/.test(fn.text) && tidy(notes) && !notes.some((e) => /ΕΠΙΣΤΡΕΨΕ/.test(e.text)), told(notes || await items()));
   await shot('7-notes');
   await clean();
+  await say('γράψε σημειώσεις για τις δομές επανάληψης');
+  const loops = await once((list) => programs(list).length === 2 && list.length === 8), whole = loops && programs(loops)[1];
+  check('the form of a command sent as a formula is a program, and a program stays in one piece', whole && /^Όσο συνθήκη επανάλαβε\n {3}εντολές\n/.test(programs(loops)[0].text) && /^ΠΡΟΓΡΑΜΜΑ ΓΙΝΟΜΕΝΑ\n[^]*ΓΡΑΨΕ i \* j[^]*ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ$/.test(whole.text) && tidy(loops), told(loops || await items()));
+  await page.waitForTimeout(400);
+  const lowest = await page.evaluate(() => { const b = document.querySelector('[data-board-surface]').getBoundingClientRect(); return Math.max(...[...document.querySelectorAll('.katex-display .katex-html > span')].map((e) => ((e.getBoundingClientRect().bottom - b.top) * 900) / b.height)); });
+  const under = loops?.find((e) => /^Ισχύουν/.test(e.text || ''));
+  check('lines of a formula one under the other end above what follows', under && lowest > 0 && lowest <= under.y && under.x < 400, JSON.stringify([lowest, under?.x, under?.y]));
+  await shot('7-loops');
+  await clean();
   await say('βάλε μαύρο φόντο');
   await say('γράψε τη δομή επιλογής');
   await once((list) => programs(list).length === 1);

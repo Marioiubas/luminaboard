@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RoomState } from '../shared/types';
 import { runWithAIContext } from '../server/aiContext';
-import { isGlossa, programsIn } from '../shared/lab/program';
+import { inGlossa, isGlossa, programsIn } from '../shared/lab/program';
+import { formulaEms } from '../client/src/utils/formulaSize';
 import { wholeSentences, writeNotes } from '../server/ai/boardWriter';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
-import { englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from '../server/ai/schoolTerms';
+import { commandLines, englishTerms, glossaSlips, schoolTerms, wellAccented, withDiv, withoutEnglishTwin } from '../server/ai/schoolTerms';
 
 test('the words of the school book for what was asked', () => {
   const both = schoolTerms('γράψε σημειώσεις για τη στοίβα και την ουρά', 'Πληροφορική');
@@ -108,4 +109,38 @@ test('the loop that checks at its end begins as in the book', () => {
   assert.equal(code.s, 'Αρχή_επανάληψης\n   εντολές\nΜέχρις_ότου συνθήκη');
   assert.ok(code.code && isGlossa(code.s));
   assert.equal(wellAccented('το Α[2, 3] και το Α[i, j+1]'), 'το Α[2,3] και το Α[i,j+1]');
+});
+
+test('a program in the notes stays in one piece, with its frame made whole', () => {
+  const shown = (text: string) => programsIn(text).map((p) => (p.code ? inGlossa(p.s) : `words: ${p.s}`));
+  assert.deepEqual(shown('Παράδειγμα:\nΑΡΧΗ\nΑΚΕΡΑΙΕΣ: x, y\nx ← 5\ny ← x + 3\nΤΕΛΟΣ\nΣτο τέλος, η y έχει τιμή 8.'), [
+    'words: Παράδειγμα:',
+    'ΠΡΟΓΡΑΜΜΑ Παράδειγμα\nΜΕΤΑΒΛΗΤΕΣ\n   ΑΚΕΡΑΙΕΣ: x, y\nΑΡΧΗ\n   x ← 5\n   y ← x + 3\nΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ',
+    'words: Στο τέλος, η y έχει τιμή 8.',
+  ]);
+  assert.match(shown('Πρόγραμμα ΠΙΝΑΚΑΣ\nΑΚΕΡΑΙΕΣ: i, j\n\nΓια i από 1 έως 3\nΓια j από 1 μέχρι 2 επανάλαβε\nΓράψε i · j\nΤέλος_επανάληψης j\nΤέλος_επανάληψης i\nΤέλος ΠΙΝΑΚΑΣ').join('##'), /^ΠΡΟΓΡΑΜΜΑ ΠΙΝΑΚΑΣ\n[^#]*ΓΡΑΨΕ i \* j[^#]*ΤΕΛΟΣ_ΠΡΟΓΡΑΜΜΑΤΟΣ$/);
+  assert.deepEqual(shown('Έχει 5 στοιχεία.\nΣ ← 0\nΓια i από 1 μέχρι 5\nΣ ← Σ + Α[i]\nΤέλος_επανάληψης\nΤο αποτέλεσμα είναι 24.').slice(1, 2), ['Σ ← 0\nΓια i από 1 μέχρι 5\n   Σ ← Σ + Α[i]\nΤέλος_επανάληψης']);
+  assert.match(String(shown('Αν x > 0 τότε\nεμφάνισε «θετικός»\nΑλλιώς\nεμφάνισε «όχι»\nΤέλος_αν')[0]), /Εμφάνισε 'θετικός'/);
+  for (const words of ['ΑΚΕΡΑΙΕΣ: αριθμοί\nΛΟΓΙΚΕΣ: αληθής', 'Γράψε το πρόγραμμα στο τετράδιο.\nΔιάβασε προσεκτικά', 'Αλγόριθμος φυσαλίδας\nΣυγκρίνει γειτονικά στοιχεία.', 'Σ ← 0']) assert.deepEqual(shown(words), [`words: ${words}`]);
+});
+
+test('the form of a command sent as a formula is shown as a program', () => {
+  assert.equal(commandLines('\\text{Όσο συνθήκη επανάλαβε}\\\\\\text{εντολές}\\\\\\text{Τέλος\\_επανάληψης}'), 'Όσο συνθήκη επανάλαβε\nεντολές\nΤέλος_επανάληψης');
+  const [form] = programsIn(commandLines('\\text{αν συνθήκη τότε εντολές}_1\\text{ αλλιώς εντολές}_2\\text{ τέλος αν}'));
+  assert.equal(form.code && inGlossa(form.s), 'Αν συνθήκη τότε\n   εντολές_1\nΑλλιώς\n   εντολές_2\nΤέλος_αν');
+  for (const maths of ['\\frac{N(N-1)}{2}', 'x \\leftarrow 5', 'a = b \\\\ c = d']) assert.equal(commandLines(maths), '');
+});
+
+test('the rules of ΓΛΩΣΣΑ are written about only in a lesson about them, and a graph has no program', () => {
+  const other = /the notes say nothing about them/;
+  for (const said of ['γράψε σημειώσεις για τις δομές δεδομένων', 'γράψε σημειώσεις για τους αλγορίθμους', 'γράψε σημειώσεις για τη στοίβα']) assert.match(schoolTerms(said, 'Πληροφορική'), other, said);
+  for (const said of ['γράψε σημειώσεις για τους τελεστές', 'γράψε σημειώσεις για τη δομή επιλογής']) assert.doesNotMatch(schoolTerms(said, 'Πληροφορική'), other, said);
+  assert.doesNotMatch(schoolTerms('γράψε σημειώσεις για τους γράφους', 'Πληροφορική'), /Any program is in/);
+  assert.equal(glossaSlips('Τα σύμβολα = και == δεν είναι ισοδύναμα.').length, 1);
+});
+
+test('lines of a formula one under the other are measured one by one', () => {
+  const one = formulaEms('\\text{εντολές}').h;
+  assert.ok(formulaEms('\\text{Όσο}\\\\\\text{εντολές}\\\\\\text{Τέλος}').h >= 3 * one);
+  assert.ok(formulaEms('a = \\frac{1}{2} \\\\ c = d').h > formulaEms('a = \\frac{1}{2}').h + 1);
 });
