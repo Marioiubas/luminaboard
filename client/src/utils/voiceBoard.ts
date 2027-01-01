@@ -206,16 +206,27 @@ const together = (part: string, long: number) => part.split(/(\$[^$\n]*\$)/).map
   .replace(/(?<=(?:^|\s)\S{1,9}) ([=≈<>≤≥]) (?=\S{1,9}(?:\s|$))/g, '\u00a0$1\u00a0')
   .replace(UNIT, '\u00a0').replace(SIGN, '\u00a0$1\u00a0').replace(/\S*\u00a0[\S\u00a0]*/g, held(long)))).join('');
 export function writtenSize(text: string, size: VoiceAction['size'], long = 46, small?: number): { lines: string[]; fontSize: number; w: number; h: number } {
-  const lines: string[] = [];
-  for (const part of paragraphs(text)) (together(part, long).match(WORD) ?? ['']).forEach((word, i) => {
-    const last = lines[lines.length - 1];
-    if (i && seenLength(last + ' ' + word) <= long) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  });
+  const parts = paragraphs(text);
+  // A list whose points end in one word alone on a line: a little wider lines, when that ends it.
+  if (long === 46 && small === undefined && parts.length > 2) for (const wider of [46, 50, 54, 58]) {
+    const now = linesOf(parts, wider);
+    if (!now.some((own) => own.length > 1 && !own[own.length - 1].includes(' '))) { long = wider; break; }
+  }
+  const lines = linesOf(parts, long).flat();
   lines.forEach((l, i) => { lines[i] = l.replace(/\u00a0/g, ' '); });
   const fontSize = small ?? (size === 'large' ? 48 : size === 'small' ? 22 : lines.length > 4 ? 26 : 32);
   return { lines, fontSize, w: Math.min(1500, Math.max(...lines.map(seenLength)) * fontSize * 0.56 + 24), h: lines.length * fontSize * 1.3 + 24 };
 }
+/** Each paragraph in lines of its own. */
+const linesOf = (parts: string[], long: number): string[][] => parts.map((part) => {
+  const lines: string[] = [];
+  (together(part, long).match(WORD) ?? ['']).forEach((word, i) => {
+    const last = lines[lines.length - 1];
+    if (i && seenLength(last + ' ' + word) <= long) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  });
+  return lines;
+});
 
 /** Under a heading: lines that end before the edge of the board and before the next column, so the text can begin where the heading does. */
 export function underWays(elements: BoardElement[], over: BoardElement, text: string, size: VoiceAction['size']): Array<ReturnType<typeof writtenSize>> {

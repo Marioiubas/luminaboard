@@ -319,6 +319,8 @@ export function runProgram(text: string, given: Given = {}): ProgramRun | null {
       const extra = input.length - typed.length;
       input.push(last !== null && extra >= Math.max(0, 4 - typed.length) ? last : words.has(name) ? WORDS[extra % WORDS.length] : String(pool[extra % pool.length]));
       result = runGlossa(made.source, input);
+      // «Διάβασε όνομα, βαθμός»: the second of the line is a number.
+      if (result.error && !result.needsInput && /δεν είναι αριθμός/.test(result.error.message) && WORDS.includes(input[input.length - 1])) { input[input.length - 1] = String(pool[extra % pool.length]); result = runGlossa(made.source, input); }
     }
     const run = { result, input: input.slice(0, result.taken), ...made };
     if (!result.needsInput && !result.error) return run;

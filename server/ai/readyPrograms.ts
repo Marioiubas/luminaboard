@@ -7,7 +7,7 @@ import { loud, tidyProgram, type ProgramLang } from '../../shared/lab/program';
 type Type = 'ΑΚΕΡΑΙΕΣ' | 'ΠΡΑΓΜΑΤΙΚΕΣ' | 'ΧΑΡΑΚΤΗΡΕΣ' | 'ΛΟΓΙΚΕΣ';
 export type ProgramForm = 'algorithm' | 'program' | 'python';
 
-interface Ready {
+export interface Ready {
   name: string;
   /** The free algorithm, without its first and last line. */
   body: string;

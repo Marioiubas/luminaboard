@@ -874,6 +874,14 @@ export function methodNotGiven(steps: VoiceAction[], said: string): VoiceAction[
   return steps.filter((s, i) => !(i > at && s.kind === 'write_formula' && s.latex && law(s.latex)));
 }
 
+/** «Γράψε μια άσκηση με πίνακες για την τάξη» planned as the exercise and the program that solves it: the class is to write the program. */
+export function solutionNotGiven(steps: VoiceAction[], said: string): VoiceAction[] {
+  const t = foldGreek(said);
+  if (!/(?:ασκησ|προβλημα|\b(?:exercise|problem)s?\b)/.test(t) || /(?:λυσ|λυμεν|απαντησ|προγραμμα|αλγοριθμ|κωδικα|\b(?:solution|solved?|answer|program|algorithm|code)\b)/.test(t)) return steps;
+  const at = steps.findIndex((s) => (s.kind === 'write_on_board' && !s.code && (s.text ?? '').length > 40) || (s.kind === 'write_notes' && s.length === 'exercise'));
+  return at < 0 ? steps : steps.filter((s, i) => i <= at || !(s.kind === 'write_program' || s.kind === 'solve_steps'));
+}
+
 const HELPS = /^(?:υποδειξη|βοηθεια|παρατηρηση|hint|note|remark)$/;
 /**
  * A sentence planned as a formula («\text{Λύστε την εξίσωση: } t^2 - 7t + 12 = 0 \text{ (δοκιμάστε …)}»): a formula is one line and
@@ -977,7 +985,7 @@ export async function finishVoiceSteps(steps: VoiceAction[], req: VoiceCommandRe
   const fresh = steps[0]?.kind === 'new_slide' && steps.length > 1 ? onNewSlide(req.text, req.room) : null, asked = fresh?.rest ?? req.text;
   // On a new slide a drawing is a new one: the one of the slide before is not there to be changed.
   if (steps[0]?.kind === 'new_slide') steps = steps.map((s): VoiceAction => { if (s.kind !== 'draw_diagram' || !(s.target || s.elementId)) return s; const { target: _t, elementId: _e, ...rest } = s; return rest; });
-  steps = onePointExplained(wordsAsText(methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked)), asked);
+  steps = onePointExplained(wordsAsText(solutionNotGiven(methodNotGiven(questionFirst(drawnNotOpened(withBook(steps, req.text, req.room), asked)), asked), asked)), asked);
   // «Σχεδίασε το πείραμα στον πίνακα» planned as opening the one that is open: a picture of it, no second one over it.
   if (/^(?:(?:lumina|λουμινα|παρακαλω|please|can you|μπορεισ να)[ ,]+)*(?:draw|sketch|σχεδιασ\S*|ζωγραφισ\S*) /.test(foldGreek(asked))) steps = steps.map((s): VoiceAction => (s.kind === 'open_lab' && cardsHere(req.room).some((w) => labIdOf(w.widgetKind) === s.lab) ? { kind: 'run_experiment', act: 'picture_on_board' } : s));
   // The explanation first: with it the drawing can be told from its words, and is the exact one that was asked for.

@@ -9,10 +9,12 @@ import type { DiagramPrim } from './types';
  */
 
 /** One row or column of a table in a colour. Rows are counted as they are seen: 0 is the top one, names of the columns included. */
-export interface Tint { row?: number; col?: number; color: string }
+/** A whole row, a whole column, or with both the one cell where they meet; `ring`: it is circled, not filled. */
+export interface Tint { row?: number; col?: number; color: string; ring?: boolean }
 export interface TableSpec { type: 'table'; title?: string; head: string[]; rows: string[][]; tint?: Tint[] }
 /** Light enough for dark words to read well on them. */
 export const CELL_TINTS: Record<string, string> = { red: '#fecaca', blue: '#bfdbfe', green: '#bbf7d0', orange: '#fed7aa', purple: '#ddd6fe', brown: '#ecd9c0', gray: '#e2e8f0', black: '#cbd5e1', yellow: '#fef08a' };
+const RINGS: Record<string, string> = { red: '#dc2626', blue: '#2563eb', green: '#16a34a', orange: '#ea580c', purple: '#7c3aed', brown: '#92400e', gray: '#64748b', black: '#0f172a', yellow: '#ca8a04' };
 export interface ChartSpec {
   type: 'chart';
   title?: string;
@@ -278,7 +280,7 @@ export function organise(form: { layout: LayoutName; title?: string; columns?: s
       const width = Math.min(MOST_COLUMNS, Math.max(columns.length, ...cut.map((r) => r.length), 0));
       if (!width || (!cut.length && !columns.length)) return null;
       const wide = (r: string[]) => Array.from({ length: width }, (_, i) => r[i] ?? '');
-      const tint = (form.tint ?? []).filter((q) => q.color in CELL_TINTS && (q.col === undefined ? q.row! < cut.length + (columns.length ? 1 : 0) : q.col < width)).slice(-12);
+      const tint = (form.tint ?? []).filter((q) => q.color in CELL_TINTS && (q.row === undefined || q.row < cut.length + (columns.length ? 1 : 0)) && (q.col === undefined || q.col < width)).slice(-12);
       return { type: 'table', title, head: columns.length ? wide(columns) : [], rows: cut.map(wide), ...(tint.length ? { tint } : {}) };
     }
     case 'bar_chart':
@@ -372,7 +374,7 @@ export function reorganise(spec: OrganisedSpec, change: { title?: string; column
   return organise({ layout: change.layout ?? now.layout, title: change.title ?? now.title, columns: change.columns ?? grown,
     rows, unit: change.unit ?? now.unit,
     // A colour stays where it was put; when rows go or all of them are new, only those of columns still fit.
-    tint: change.columns ? undefined : now.tint?.filter((q) => q.col !== undefined || (!gone.length && (change.add || !change.rows))) });
+    tint: change.columns ? undefined : now.tint?.filter((q) => (q.col !== undefined && q.row === undefined) || (!gone.length && (change.add || !change.rows))) });
 }
 
 /** The colours after one row (counted from the top one) or column is taken out: those past it move up with their cells. */
@@ -397,7 +399,7 @@ export function tintTable(spec: TableSpec, cells: string, color: string): TableS
   }
   if (at < 0 || at >= names.length) return null;
   const { tint = [], ...rest } = spec;
-  const next = [...tint.filter((q) => (col ? q.col : q.row) !== at), ...(color in CELL_TINTS ? [col ? { col: at, color } : { row: at, color }] : [])];
+  const next = [...tint.filter((q) => (q.row !== undefined && q.col !== undefined) || (col ? q.col : q.row) !== at), ...(color in CELL_TINTS ? [col ? { col: at, color } : { row: at, color }] : [])];
   return { ...rest, ...(next.length ? { tint: next } : {}) };
 }
 
@@ -424,9 +426,9 @@ export function sanitizeOrganised(o: Record<string, unknown>, title: string | un
     case 'table':
       return organise({ layout: 'table', title, columns: words(o.head, MOST_COLUMNS, 60), rows: list(o.rows).slice(0, MOST_ROWS).map((r) => words(r, MOST_COLUMNS)),
         tint: list(o.tint).slice(0, 12).flatMap((q): Tint[] => {
-          const { row, col, color } = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>;
+          const { row, col, color, ring } = (q && typeof q === 'object' ? q : {}) as Record<string, unknown>;
           const index = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
-          return typeof color !== 'string' ? [] : index(col) ? [{ col, color }] : index(row) ? [{ row, color }] : [];
+          return typeof color !== 'string' ? [] : index(col) && index(row) ? [{ row, col, color, ...(ring === true ? { ring: true } : {}) }] : index(col) ? [{ col, color }] : index(row) ? [{ row, color }] : [];
         }) });
     case 'chart': {
       const kind = o.kind === 'line' || o.kind === 'pie' ? o.kind : 'bar';
@@ -553,8 +555,9 @@ function drawTable(spec: TableSpec): DiagramPrim[] {
   if (spec.head.length) p.push({ t: 'rect', x: 0, y: 0, w: W, h: heights[0], fill: '#dbeafe', c: '#dbeafe', sw: 1, o: 1 });
   for (const q of spec.tint ?? []) {
     const c = CELL_TINTS[q.color];
-    if (!c) continue;
-    if (q.col !== undefined && q.col < n) p.push({ t: 'rect', x: xs[q.col], y: 0, w: widths[q.col], h: H, fill: c, c, sw: 1, o: 1 });
+    if (!c || q.ring) continue;
+    if (q.col !== undefined && q.row !== undefined) { if (q.col < n && q.row < all.length) p.push({ t: 'rect', x: xs[q.col], y: ys[q.row], w: widths[q.col], h: heights[q.row], fill: c, c, sw: 1, o: 1 }); }
+    else if (q.col !== undefined && q.col < n) p.push({ t: 'rect', x: xs[q.col], y: 0, w: widths[q.col], h: H, fill: c, c, sw: 1, o: 1 });
     else if (q.row !== undefined && q.row < all.length) p.push({ t: 'rect', x: 0, y: ys[q.row], w: W, h: heights[q.row], fill: c, c, sw: 1, o: 1 });
   }
   for (let i = 1; i < all.length; i++) p.push({ t: 'line', x1: 0, y1: ys[i], x2: W, y2: ys[i], w: i === 1 && spec.head.length ? 2.5 : 1.5, c: i === 1 && spec.head.length ? '#257de0' : LINE });
@@ -570,6 +573,7 @@ function drawTable(spec: TableSpec): DiagramPrim[] {
       p.push(...block(lines, l ? xs[i] + PAD : (xs[i] + xs[i + 1]) / 2, ys[ri] + heights[ri] / 2, size, { align: l ? 'left' : 'center', bold: head }));
     });
   });
+  for (const q of spec.tint ?? []) if (q.ring && q.col !== undefined && q.row !== undefined && q.col < n && q.row < all.length) p.push({ t: 'ellipse', cx: (xs[q.col] + xs[q.col + 1]) / 2, cy: ys[q.row] + heights[q.row] / 2, rx: Math.min(widths[q.col] / 2 - 4, Math.max(20, ...cells[q.row][q.col].map((l) => width(l, size) / 2 + 12))), ry: heights[q.row] / 2 - 3, c: RINGS[q.color] ?? RINGS.red, sw: 3.5 });
   return p;
 }
 

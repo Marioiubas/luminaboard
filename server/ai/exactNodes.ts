@@ -55,7 +55,7 @@ export function changedNodes(previous: NodesSpec, said: string): NodesSpec | nul
   if (!add || previous.data.length >= MOST_NODES[previous.kind]) return null;
   const number = /^-?\d/.test(add[2]), numbers = previous.data.every((x) => /^-?\d/.test(x));
   // «Βάλε τίτλο» is no value: a word must be called a node, or be put in the list.
-  if (number !== numbers || (!number && !inIt && !/κομβο|στοιχειο|node|value/.test(add[1]))) return null;
+  if (number !== numbers || (!number && !inIt && !/κομβο|στοιχειο|node|value/.test(add[1]) && !(add[2].length === 1 && previous.data.every((x) => /^\p{L}$/u.test(x))))) return null;
   const as = said.split(/[\s,.;!]+/).find((w) => foldGreek(w) === add[2]) ?? add[2], value = number ? add[2] : as.length === 1 ? as.toUpperCase() : as, data = [...previous.data];
   if (tree) return add[3] || there(add[2]) >= 0 ? null : keep([...data, value]);
   const where = add[3] ? WHERE.exec(add[3]) : null;
