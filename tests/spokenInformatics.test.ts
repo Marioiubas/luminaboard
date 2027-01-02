@@ -124,3 +124,25 @@ test('an empty queue takes letters, «τον πρώτο» leaves it, and a list 
   assert.deepEqual(data(say('βγάλε το πρώτο')), ['20', '30']);
   assert.deepEqual(data(say('σβήσε τον τελευταίο κόμβο')), ['20']);
 });
+
+test('an array keeps its places when a value is deleted; a stack and a queue let go only of the one at the open end', () => {
+  const array = lesson(), head = (a: VoiceAction | null) => (a?.diagram?.spec as { head?: string[]; tint?: unknown[] } | undefined);
+  array.say('σχεδίασε έναν πίνακα Α με τις τιμές 5, 8, 3, 12, 7');
+  array.say('κύκλωσε το 12');
+  const gone = array.say('Λούμινα, διάγραψε το 12.');
+  assert.deepEqual(rows(gone)?.[0].map((v) => v.trim()), ['5', '8', '3', '', '7']);
+  assert.deepEqual(head(gone)?.head, ['1', '2', '3', '4', '5']);
+  assert.ok(!head(gone)?.tint?.length, 'its circle goes with it');
+  assert.deepEqual(rows(array.say('σβήσε το πρώτο στοιχείο'))?.[0].map((v) => v.trim()), ['', '8', '3', '', '7']);
+  assert.equal(array.say('σβήσε τον πίνακα'), null);
+
+  const stack = lesson();
+  stack.say('σχεδίασε μια στοίβα με 3, 7, 9');
+  assert.match(stack.say('βγάλε το 3')?.reply ?? '', /πάνω στοιχείο.*9/);
+  assert.match(stack.say('βγάλε τον πρώτο')?.reply ?? '', /πάνω στοιχείο/);
+  assert.deepEqual(rows(stack.say('βγάλε το 9')), [['κορυφή →', '7'], ['βάση', '3']]);
+  const queue = lesson();
+  queue.say('σχεδίασε μια ουρά με 3, 7, 9');
+  assert.match(queue.say('βγάλε το 9')?.reply ?? '', /πρώτο στοιχείο.*3/);
+  assert.deepEqual(rows(queue.say('βγάλε το 3 από την ουρά')), [['7', '9']]);
+});
