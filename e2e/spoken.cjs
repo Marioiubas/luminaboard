@@ -104,12 +104,21 @@ run(async () => {
   await say('νέα διαφάνεια.', ['new_slide', {}]);
   await until(async () => (await slide()).count === before + 4);
   await sleep(2600);
-  const [lost] = await say('σχεδίασε μια στοίβα με 3 τα νέα.', ['as_said', { words: 'σχεδίασε μια στοίβα με 3 στοιχεία' }]);
+  const [lost] = await say('σχεδίασε μια στοίβα με 3 θα εννέα.', ['as_said', { words: 'σχεδίασε μια στοίβα με 3 στοιχεία' }]);
   check('a stack whose values were lost is asked for again, not made up', /Πείτε τις ξανά/.test(lost?.summary ?? '') && !(await drawn('')).length, `${JSON.stringify(lost)} ${await cells('')}`);
   await sleep(2600);
   await say('σχεδίασε μια στοίβα με 3, 7, 9.');
   check('a command she left undone is carried out by the app', await until(async () => (await drawn('Στοίβα')).length === 1 && (await drawn('Στοίβα'))[0].spec.rows[0][1] === '9'), await cells(''));
   await sleep(1500);
   check('and only once', (await drawn('')).length === 1, await cells(''));
+  // Words that came out wrong, and tools picked at random for them.
+  await say('νέα διαφάνεια.', ['new_slide', {}]);
+  await until(async () => (await slide()).count === before + 5);
+  await say('βάλε μια άρια στήτα.', ['set_background', { background: 'black' }]);
+  await say('βάλε μες το τόκτο.', ['split_board', { how: 'columns', count: 2 }]);
+  check('an empty stack and 8 in it, no black board and no columns', await until(async () => (await drawn('Στοίβα'))[0]?.spec.rows[0][1] === '8' && (await slide()).elements.length === 1), JSON.stringify((await slide()).elements.map((e) => e.kind)));
+  await sleep(2600);
+  const [lostWords] = await say('βάλε το μπαλ τόξο.', ['split_board', { how: 'columns', count: 2 }]);
+  check('a sentence nobody could make out changes nothing', /Πείτε το ξανά/.test(lostWords?.summary ?? '') && (await slide()).elements.length === 1, JSON.stringify(lostWords));
   check('no page errors', !errors.length, errors.join(' | '));
 });

@@ -4,7 +4,7 @@ import { isInformatics, repairInformatics } from '../shared/informatics';
 import { speechVocabulary } from '../shared/speechHints';
 import type { DiagramElement, RoomState, VoiceAction } from '../shared/types';
 import { coversHeard, DoneSaid, sameCommand } from '../server/ai/doneSaid';
-import { askedIn, exactlySaid, inTheLanguageTaught, leftForTheApp, valuesLost } from '../server/ai/spokenWords';
+import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, leftForTheApp, notAskedFor, valuesLost } from '../server/ai/spokenWords';
 import { heardAction } from '../server/ai/voiceCommandEngine';
 import { stressRoom } from './benchmarks/stressIntents';
 
@@ -51,7 +51,7 @@ test('what the live site heard in the first measurement now does what was said',
 
 test('other words are left alone, and so are other lessons', () => {
   const { room } = lesson();
-  for (const said of ['γράψε όταν βρέχει', 'η αύξηση του πληθυσμού', 'γράψε πρόγραμμα σε C++', 'καθάρισε τον πίνακα', 'λύσε την εξίσωση', 'δείξε το διάγραμμα']) assert.equal(repairInformatics(said, true), said);
+  for (const said of ['γράψε όταν βρέχει', 'η αύξηση του πληθυσμού', 'γράψε πρόγραμμα σε C++', 'καθάρισε τον πίνακα', 'λύσε την εξίσωση', 'δείξε το διάγραμμα']) assert.equal(repairInformatics(said, { stack: true, pile: true, sticky: true }), said);
   // Without a stack on the slide «αύξηση» is what it says.
   assert.equal(repairInformatics('κάνε αύξηση στο 5'), 'κάνε αύξηση στο 5');
   for (const said of ['Λούμινα, νέα διαφάνεια.', 'Λούμινα, βάλε χρονόμετρο πέντε λεπτά', 'Λούμινα, καθάρισε τον πίνακα. Και τώρα ανοίξτε τα βιβλία σας.', '']) assert.equal(exactlySaid(said, room), null, said);
@@ -153,11 +153,11 @@ test('what the app carries out when she did nothing: commands with her name, nev
   room.language = 'el';
   assert.equal(leftForTheApp('Λούμινα, γράψε ένα πρόγραμμα που βρίσκει αν ένας αριθμός είναι άρτιος.', room), 'γράψε ένα πρόγραμμα που βρίσκει αν ένας αριθμός είναι άρτιος');
   assert.equal(leftForTheApp('Λουμίνα, σχεδίασε μια στοίβα με 3, 7, 9.', room), 'σχεδίασε μια στοίβα με 3, 7, 9');
-  for (const talk of ['Λουμίνα, τι είναι η στοίβα;', 'σχεδίασε μια στοίβα με 3, 7, 9', 'Λουμίνα, σχεδίασε μια στοίβα με 3 τα νέα', 'Λουμίνα.', 'Η Μαρία σχεδίασε μια στοίβα.']) assert.equal(leftForTheApp(talk, room), null, talk);
+  for (const talk of ['Λουμίνα, τι είναι η στοίβα;', 'σχεδίασε μια στοίβα με 3, 7, 9', 'Λουμίνα, σχεδίασε μια στοίβα με 3 θα εννέα', 'Λουμίνα.', 'Η Μαρία σχεδίασε μια στοίβα.']) assert.equal(leftForTheApp(talk, room), null, talk);
 });
 
 test('values that could not be made out are asked for again, not made up', () => {
-  for (const [words, heard] of [['σχεδίασε μια στοίβα με 3 στοιχεία', 'Λουμίνα σχεδίασε μια στοίβα με 3 τα νέα'], ['σχεδίασε μια ουρά', 'Λουμίνα, σχεδίασε μια ουρά με άδτα δέλτα.']]) assert.match(valuesLost(words, heard) ?? '', /Πείτε τις ξανά/, heard);
+  for (const [words, heard] of [['σχεδίασε μια στοίβα με 3 στοιχεία', 'Λουμίνα σχεδίασε μια στοίβα με 3 θα εννέα'], ['σχεδίασε μια ουρά', 'Λουμίνα, σχεδίασε μια ουρά με άδτα δέλτα.']]) assert.match(valuesLost(words, heard) ?? '', /Πείτε τις ξανά/, heard);
   for (const [words, heard] of [
     ['σχεδίασε μια στοίβα', 'Λουμίνα, σχεδίασε μια στοίβα.'],
     ['σχεδίασε μια στοίβα με 3 στοιχεία', 'Λουμίνα, σχεδίασε μια στοίβα με τρία στοιχεία.'],
@@ -172,4 +172,45 @@ test('the passes of a sort carry the letter of the array on the slide', () => {
   say('φτιάξε έναν πίνακα Β με τους αριθμούς 14, 6, 9, 21, 3');
   const sorted = say('ταξινόμησέ τον με φυσαλίδα')?.diagram?.spec as { head?: string[] } | undefined;
   assert.deepEqual(sorted?.head, ['i', 'Β[1]', 'Β[2]', 'Β[3]', 'Β[4]', 'Β[5]']);
+});
+
+test('a stack and a queue from words that came out wrong', () => {
+  const stack = lesson(), held = (a: VoiceAction | null) => rows(a)?.map((r) => r[1]);
+  assert.deepEqual(held(stack.say('δύο μήνες σχεδίασε νέα στοίβα με τρία τα εννέα')), ['9', '7', '3']);
+  assert.deepEqual(held(lesson().say('Λούμινα, σχεδίασε στοίβα με 3 τα νέα')), ['9', '7', '3']);
+  const empty = lesson();
+  assert.deepEqual(held(empty.say('Λούμινα, βάλε μια άρια στήτα.')), ['(άδεια)']);
+  assert.deepEqual(held(empty.say('Λούμινα, βάλε μες το τόκτο.')), ['8']);
+  assert.deepEqual(held(empty.say('Λούμινα, βάλε και το 4.')), ['4', '8']);
+  assert.deepEqual(held(empty.say('Λούμινα, βγάλε ένα αυτοκόλλητο.')), ['8']);
+  assert.deepEqual(held(lesson().say('Λούμινα, βάλε μια άλλη στήλη.')), ['(άδεια)']);
+});
+
+test('the same words stay as they are where they can mean what they say', () => {
+  const { room, say } = lesson();
+  say('σχεδίασε έναν πίνακα Α με τις τιμές 5, 8, 3');
+  for (const said of ['βάλε μια άλλη στήλη', 'βγάλε ένα αυτοκόλλητο', 'γράψε τα νέα της τάξης', 'βάλε ένα αυτοκόλλητο', 'γράψε 3 τα εννέα']) assert.equal(askedIn(`Λούμινα, ${said}.`, room), said);
+  for (const said of ['Μην ξεχάσεις, σχεδίασε στοίβα με 3, 7, 9', 'όταν σχεδίασε μια στοίβα με 3, 7, 9']) assert.equal(exactlySaid(said, room), null, said);
+});
+
+test('the values written down win over others she passed on, when they are as many', () => {
+  const { room } = lesson();
+  assert.match(asWrittenDown('σχεδίασε μια στοίβα με 3, 8, 9', 'δύο μήνες σχεδίασε νέα στοίβα με τρία τα εννέα', room), /τρία επτά εννέα/);
+  // Only the first value has been written down so far; or the same values.
+  for (const heard of ['Λούμινα, σχεδίασε μια στοίβα με τρία', 'Λούμινα, σχεδίασε μια στοίβα με τρία, οκτώ, εννέα', '']) assert.equal(asWrittenDown('σχεδίασε μια στοίβα με 3, 8, 9', heard, room), 'σχεδίασε μια στοίβα με 3, 8, 9');
+});
+
+test('half the values of a stack or a queue are not enough to draw it', () => {
+  for (const heard of ['Λούμινα, σχεδίασε μια ουρά με άδεια δέλτα.', 'Λούμινα, σχεδίασε μια στοίβα με τρία θα εννέα']) assert.match(valuesLost('σχεδίασε μια ουρά με Δ', heard) ?? '', /Πείτε τις ξανά/, heard);
+  for (const heard of ['Λούμινα, σχεδίασε μια ουρά με 5 πελάτες', 'Λούμινα, σχεδίασε μια στοίβα με 5, 8, 3 και κύκλωσε το 8', 'Λούμινα, σχεδίασε μια στοίβα με 5, 8, 3 στη διαφάνεια 2', 'Λούμινα, σχεδίασε μια στοίβα με τρία θα']) assert.equal(valuesLost('σχεδίασε μια στοίβα με 5, 8, 3', heard), null, heard);
+});
+
+test('a tool nothing in the sentence speaks of is not used', () => {
+  const { room } = lesson();
+  for (const [kind, heard] of [['set_background', 'Λούμινα, βάλε μια άρια στήτα.'], ['split_board', 'Λούμινα, βάλε μες το τόκτο.'], ['add_sticky', 'Λούμινα, βγάλε ένα στιχάκι.']]) assert.match(notAskedFor(kind, heard, room) ?? '', /Πείτε το ξανά/, heard);
+  for (const [kind, heard] of [
+    ['set_background', 'Λούμινα, κάνε μαύρο τον πίνακα'], ['set_background', 'Λούμινα, βάλε τετραγωνάκια'], ['set_background', 'Λούμινα, άλλαξε φόντο'], ['set_background', ''],
+    ['split_board', 'Λούμινα, χώρισε τον πίνακα στα δύο'], ['split_board', 'Λούμινα, θέλω τρεις στήλες'], ['add_sticky', 'Λούμινα, βάλε ένα αυτοκόλλητο'], ['add_sticky', 'Λούμινα, βάλε ένα σημείωμα'], ['write_on_board', 'Λούμινα, βάλε μες το τόκτο.'],
+  ]) assert.equal(notAskedFor(kind, heard, room), null, `${kind}: ${heard}`);
+  assert.equal(notAskedFor('split_board', 'Λούμινα, βάλε μες το τόκτο.', { ...room, subject: 'Φυσική' }), null);
 });

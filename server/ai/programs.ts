@@ -1,6 +1,6 @@
 import { isInformatics } from '../../shared/informatics';
 import { isProgram, loud, mendGlossa, runProgram, startsFromZero, tidyProgram, valueTable, withLoop, type Given, type ProgramLang, type ProgramRun } from '../../shared/lab/program';
-import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, vagueNames, variablesOf } from '../../shared/lab/programNames';
+import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, givenOnly, vagueNames, variablesOf } from '../../shared/lab/programNames';
 import type { DiagramElement, RoomState, TextElement, VoiceAction } from '../../shared/types';
 import { currentAIContext } from '../aiContext';
 import { NAMES_PROMPT, PROGRAM_CHECK_PROMPT, PROGRAM_PROMPT } from '../prompts/liveLesson';
@@ -294,7 +294,7 @@ function arrayCells(whole: string, room: RoomState, informatics: boolean): Voice
 
 /** «Μια στοίβα με τα στοιχεία 5, 7, 2», «μια ουρά με 4 στοιχεία»: its cells, with the ends named. The last one said went in last. */
 function pile(t: string, room: RoomState): VoiceAction | null {
-  const m = new RegExp(`^(?:σχεδιασ(?:ε|εισ)|ζωγραφισε|${DO.slice(0, -1)})(?: (?:μου|μασ))? ?(?:μια )?(στοιβα|ουρα)(?: με (?:τα |τουσ |τισ )?(.+))?$`).exec(t);
+  const m = new RegExp(`^(?:σχεδιασ(?:ε|εισ)|ζωγραφισε|${DO.slice(0, -1)})(?: (?:μου|μασ))? ?(?:μια )?(?:νεα |καινουρ(?:γ)?ια )?(στοιβα|ουρα)(?: με (?:τα |τουσ |τισ )?(.+))?$`).exec(t);
   const empty = new RegExp(`^(?:σχεδιασ(?:ε|εισ)|ζωγραφισε|${DO.slice(0, -1)})(?: (?:μου|μασ))? ?(?:μια )?(?:αδεια |κενη )(στοιβα|ουρα)(?: (?:με )?\\d+ θεσ(?:εισ|εων))?$`).exec(t);
   if (empty) return pileOf(empty[1] === 'στοιβα', [NOTHING], room);
   // «Γράψε στοίβα» is the word.
@@ -581,7 +581,7 @@ export async function writeProgram(step: VoiceAction, room: RoomState): Promise<
   const read = (ai: Awaited<ReturnType<typeof ask>>): string => {
     const lines = (Array.isArray(ai?.raw.lines) ? ai.raw.lines : []).filter((l): l is string => typeof l === 'string').slice(0, 60).join('\n').replace(/^```\w*\n?|```$/g, '').slice(0, 3600);
     if (lang !== 'glossa') return tidyProgram(lines, lang);
-    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = shortDeclarations(old ? typedRight : ownTitle(evenNames(usedOnly(typedRight))));
+    const typedRight = rightTypes(tidyProgram(mendGlossa(tidyProgram(lines, lang)), lang)), code = shortDeclarations(old ? typedRight : ownTitle(evenNames(givenOnly(usedOnly(typedRight)))));
     // ΓΛΩΣΣΑ has its words in capitals, all of them.
     return form === 'program' ? code.split('\n').map(loud).join('\n') : code;
   };
