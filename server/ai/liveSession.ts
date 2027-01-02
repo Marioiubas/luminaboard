@@ -81,6 +81,9 @@ export const IDLE_CLOSE_MS = 100_000;
 const LATE_NAME_MS = 1500;
 /** The teacher's words may be written down after the call: how long they are waited for, and the pause that means they are complete. */
 const LATE_WORDS_MS = 1200;
+/** And while a call is being prepared, this long: it is then replaced by what they say exactly. */
+const LATE_EXACT_MS = 6000;
+const ALREADY_DONE: RealtimeToolResult = { status: 'done', summary: 'The step before already did everything this sentence asked for. Do not call it again, and say nothing more about it.' };
 /** A command that takes longer than this to prepare shows as being worked on. */
 const SHOW_WORKING_MS = 700;
 /** «Κάνε το διάγραμμα ροής» waits this long for the program that is still being written. */
@@ -566,11 +569,13 @@ export class RealtimeSession {
     }
     this.gate.acted();
     const words = fc.name === 'as_said' && typeof fc.args?.words === 'string' ? fc.args.words.trim().slice(0, 600) : '';
+    // What the teacher says can be written down seconds after the call it led to.
+    const since = { sentence: this.gate.saidNow() ? this.sentence : this.sentence + 1, until: Date.now() + LATE_EXACT_MS };
     if (wordsDecide(fc.name)) await this.earlierMade();
     const exact = wordsDecide(fc.name) ? await this.exactWords(words) : undefined;
     if (!this.isOpen || this.cancelled.has(fc.id)) return;
     if (wordsDecide(fc.name) && (await this.repeats(exact, words))) {
-      this.respond(fc, { status: 'done', summary: 'The step before already did everything this sentence asked for. Do not call it again, and say nothing more about it.' }, true);
+      this.respond(fc, ALREADY_DONE, true);
       return;
     }
     if (!this.isOpen || this.cancelled.has(fc.id)) return;
@@ -591,7 +596,28 @@ export class RealtimeSession {
     }, SHOW_WORKING_MS);
     const nothing = () => shown && this.host.send({ type: 'rt:working', callId: record.callId, command, over: true });
     try {
-      steps = step ? await this.host.finishStep(step, record.abort.signal, heard) : await this.host.asSaid!(command, heard, record.abort.signal);
+      const own = new AbortController();
+      const stop = () => own.abort();
+      record.abort.signal.addEventListener('abort', stop, { once: true });
+      let ready = false;
+      const made = (step ? this.host.finishStep(step, own.signal, heard) : this.host.asSaid!(command, heard, own.signal)).finally(() => (ready = true));
+      const late = wordsDecide(fc.name) && !exact && this.host.asSaid ? await Promise.race([made.then(() => undefined, () => undefined), this.lateExact(since, () => ready)]) : undefined;
+      if (late) {
+        // The app knows exactly what this sentence does: that, and not what was being made up for it.
+        made.catch(() => undefined);
+        own.abort();
+        const entry = this.saidBy.get(fc.id);
+        if (entry) this.said.end(entry, false);
+        this.saidBy.delete(fc.id);
+        if (this.said.has(late)) {
+          nothing();
+          this.respond(fc, ALREADY_DONE, true);
+          return;
+        }
+        this.saidBy.set(fc.id, this.said.begin(late, true));
+        steps = await this.host.asSaid!(late, this.gate.saidNow()?.words ?? '', record.abort.signal);
+      } else steps = await made;
+      record.abort.signal.removeEventListener('abort', stop);
     } catch (err) {
       if (record.abort.signal.aborted) return;
       nothing();
@@ -679,6 +705,21 @@ export class RealtimeSession {
     const said = this.gate.saidNow();
     const command = said ? exactly(said.words) : null;
     return command ? { command, own: false } : undefined;
+  }
+
+  /** The words of this call's own sentence, written down only while it was being prepared, when they say exactly what to do. */
+  private async lateExact(since: { sentence: number; until: number }, over: () => boolean): Promise<string | undefined> {
+    const exactly = this.host.informatics?.() && this.host.exactly;
+    if (!exactly) return undefined;
+    for (let seen = ''; !over() && this.isOpen && Date.now() < since.until; await new Promise((r) => setTimeout(r, 50))) {
+      if (this.sentence > since.sentence) return undefined;
+      const said = this.sentence === since.sentence ? this.gate.saidNow() : null;
+      if (!said || said.quietFor < WORDS_COMPLETE_MS || said.words === seen) continue;
+      seen = said.words;
+      const command = exactly(seen);
+      if (command) return command;
+    }
+    return undefined;
   }
 
   /** The teacher's screen reports what a tool call really did. */

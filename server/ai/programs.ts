@@ -326,6 +326,13 @@ function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | 
     const more = /^(?:βγαλε|αφαιρεσε|σβησε|διαγραψε) (?:(?:και )?(?:αλλο |αλλον |ακομα )?εναν?(?: ακομα| αλλον?)?|τον? επομενο|(?:τον? )?πρωτο|το πανω(?: πανω)?|τον? τελευταιο)(?: στοιχειο)?$/.test(t) && !(kind === 'Στοίβα' && /πρωτο/.test(t)), letters = last?.kind === 'diagram' && last.spec.type === 'table' && last.spec.rows.every((r) => r.slice(kind === 'Ουρά' ? 0 : 1).every((v) => v === NOTHING || /^\p{L}?$/u.test(v.trim()))), add = new RegExp(`^(?:(?:βαλε|προσθεσε|ριξε) (?:και |μεσα )*|και )(?:το |ενα |τον |τον αριθμο |το στοιχειο )?(-?\\d+${letters ? '|[α-ωa-z]' : ''})(?: ακομα| μεσα)?$`).exec(t);
     const empty = /^(?:αδειασε|καθαρισε) (?:τη |την )?(στοιβα|ουρα)$/.exec(t);
     if (empty && last && foldGreek(kind) === empty[1]) { const step = pileOf(kind === 'Στοίβα', [NOTHING], room); return step ? { ...step, elementId: last.id } : undefined; }
+    // «Βγάλε το 9»: only the one at the open end can go.
+    const named = /^(?:βγαλε|αφαιρεσε|σβησε|διαγραψε) (?:το |τον |τον αριθμο |το στοιχειο )?(-?\d+|πρωτο|πρωτο στοιχειο)(?: (?:απο|εξω απο) (?:τη|την) (?:στοιβα|ουρα))?$/.exec(t)?.[1];
+    if (named && !more && last?.kind === 'diagram' && last.spec.type === 'table') {
+      const held = (kind === 'Ουρά' ? last.spec.rows[0] ?? [] : last.spec.rows.map((r) => r[1] ?? '')).filter((v) => v && v !== NOTHING);
+      if (held[0] === named) t = kind === 'Ουρά' ? 'εξαγωγη' : 'απωθηση';
+      else if (held.length && (held.includes(named) || /πρωτο/.test(named))) return { kind: 'answer', reply: kind === 'Ουρά' ? `Από την ουρά βγαίνει πάντα το πρώτο στοιχείο: τώρα το ${held[0]}.` : `Από τη στοίβα βγαίνει πάντα το πάνω στοιχείο, που μπήκε τελευταίο: τώρα το ${held[0]}.` };
+    }
     if (more) t = kind === 'Ουρά' ? 'εξαγωγη' : 'απωθηση';
     else if (add) t = `${kind === 'Ουρά' ? 'εισαγωγη' : 'ωθηση'} ${add[1]}`;
   }

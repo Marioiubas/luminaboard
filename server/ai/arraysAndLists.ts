@@ -188,6 +188,9 @@ export function cellRule(t: string, room: RoomState, pointed: Pointed): VoiceAct
   // Only an array has places to write in: a stack and a queue change at their ends.
   if (!its || !/^Πίνακας/.test(spec.title ?? '')) return null;
   const put = (changes: Array<[Cells['at'][number], string]>) => redrawn(el, { ...spec, rows: spec.rows.map((row, r) => row.map((v, c) => changes.find(([q]) => q.r === r && q.c === c)?.[1] ?? v)) }, lang, 'organise');
+  // «Διάγραψε το 12», «άδειασε το τρίτο κελί»: an array keeps its size, so the place stays and is empty.
+  const wiped = /^(?:σβησ|διαγραψ|βγαλ|αφαιρεσ|αδειασ|καθαρισ)(?:ε|εισ) (.+?)(?: απο (?:τον |τη θεση του )?πινακα(?: [α-ωa-z])?)?$/.exec(t), goes = wiped && elementsHere(room).filter((e) => e.kind === 'diagram' || e.kind === 'text').pop()?.id === el.id ? cellSaid(wiped[1], its.at) : null;
+  if (goes?.v.trim()) return redrawn(el, { ...spec, rows: spec.rows.map((row, r) => row.map((v, c) => (goes.r === r && goes.c === c ? ' ' : v))), tint: spec.tint?.filter((q) => q.row !== goes.r + top || q.col !== goes.c) }, lang, 'organise');
   const shown = (v: string) => (v.length === 1 ? v.toUpperCase() : v);
   const [first, second, third] = SET.map((re) => re.exec(t)), set = first ? [first[2], first[1]] : second ? [second[1], second[2]] : third ? [third[1], third[2]] : null;
   const cell = set && its.at.find((q) => q.place === set[0].replace(/(?: και |[, ])+/, ','));

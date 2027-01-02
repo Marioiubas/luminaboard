@@ -462,6 +462,45 @@ test('informatics: a long program shows as being made, what is said next waits f
   }
 });
 
+test('informatics: words written down only while her own version is being made still decide, and once', async () => {
+  const asked: string[] = [];
+  let stopped = false;
+  const g = await fakeGemini(), h = informaticsHost(asked, { finishStep: (step, signal) => new Promise((done) => {
+    const made = setTimeout(() => done([step]), 2600);
+    signal?.addEventListener('abort', () => { stopped = true; clearTimeout(made); done([step]); });
+  }) });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 300, slowToolWaitMs: 300 });
+  const call = (id: string, name: string, args: unknown) => g.say({ toolCall: { functionCalls: [{ id, name, args }] } });
+  const told = (id: string) => g.until((m) => JSON.stringify(m).includes(`"${id}"`), 6000);
+  const ran = () => h.sent.filter((m) => m.type === 'rt:tool_call') as Array<{ name: string; steps: VoiceAction[] }>;
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    call('l1', 'solve_steps', { text: 'the exercise' });
+    // Later than she waits for before she starts.
+    await new Promise((r) => setTimeout(r, 1700));
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, κύκλωσε το 12.' } } });
+    await told('l1');
+    assert.deepEqual(asked, ['κύκλωσε το 12']);
+    assert.ok(stopped, 'her own version is given up');
+    assert.deepEqual(ran().map((m) => m.steps[0].kind), ['organise']);
+    call('l2', 'as_said', { words: 'κύκλωσε το 12' });
+    await told('l2');
+    assert.equal(ran().length, 1);
+    // Words that say nothing exact leave her own version as it is.
+    g.say({ serverContent: { turnComplete: true } });
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, λύσε την εξίσωση.' } } });
+    call('l3', 'solve_steps', { text: 'the equation' });
+    await told('l3');
+    assert.deepEqual(ran().map((m) => m.steps[0].kind), ['organise', 'solve_steps']);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('an answer in words is said and changes nothing on the board', async () => {
   const g = await fakeGemini(), h = informaticsHost([], { asSaid: async () => [{ kind: 'answer', reply: 'Υποχείλιση: η στοίβα είναι άδεια.' } as VoiceAction] });
   const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
