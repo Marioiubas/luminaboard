@@ -43,6 +43,7 @@ import { RealtimeSession, SLOW_TOOL_KINDS, readToolResult } from './ai/liveSessi
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
+import { nextToProgram } from './ai/besideProgram';
 import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, notAskedFor, notIntoTheProgram, ownProgram, valuesLost } from './ai/spokenWords';
 import { isInformatics } from '../shared/informatics';
 import { withoutName } from '../shared/wakePhrase';
@@ -388,8 +389,8 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const unclear = notAskedFor(step.kind, heard, room) ?? (pile ? valuesLost(`σχεδίασε μια ${pile}`, heard) : null);
           if (unclear) return [{ kind: 'none', reply: unclear }];
           const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target), lab: realtimeLab.get(target) });
-          const run = () =>
-            finishVoiceSteps([step], { text: '', room, selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);
+          const run = async () => nextToProgram(await
+            finishVoiceSteps([step], { text: '', room, selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx), askedIn(heard, room), room);
           return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
         },
         lookUp: (raw) => {

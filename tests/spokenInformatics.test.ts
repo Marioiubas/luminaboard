@@ -272,11 +272,18 @@ test('«στήσε έναν πίνακα 3 επί 4» draws the array', () => {
   for (const same of ['πάψε', 'γράψε δίπλα πού τη χρησιμοποιούμε', 'διάβασε το πρόγραμμα', 'στήσε το πείραμα', 'πάρε από ό,τι χρησιμοποιούμε']) assert.equal(repairInformatics(same), same);
 });
 
+test('values that could not be made out are asked for again, whatever stands between them', () => {
+  for (const heard of ['Λούμινα, σχεδίασε μια ουρά με άουτα δέλτα θάμα.', 'Λούμινα, φτιάξε μια στοίβα με τρίτα εφτά νέα.']) assert.ok(valuesLost(heard.slice(9, -1), heard), heard);
+  for (const heard of ['Λούμινα, σχεδίασε μια ουρά με 5 άντρες και 3 γυναίκες.', 'Λούμινα, σχεδίασε μια ουρά με 3 κόκκινα κουτιά.', 'Λούμινα, σχεδίασε μια ουρά με πελάτες και ταμία.', 'Λούμινα, σχεδίασε μια στοίβα με τρία, επτά, εννέα.']) assert.equal(valuesLost(heard.slice(9, -1), heard), null, heard);
+});
+
 test('«βάλε το 20 στην ουρά» on a slide without one says so, and changes nothing', () => {
   const { room, say } = lesson(), page = room.pages.find((p) => p.id === room.currentPageId)!;
   page.elements = [];
   assert.match(say('Λούμινα, βάλε το 20 στην ουρά.')?.reply ?? '', /^Δεν υπάρχει ουρά σε αυτή τη διαφάνεια/);
   assert.match(say('Λούμινα, βγάλε το πρώτο από τη στοίβα.')?.reply ?? '', /^Δεν υπάρχει στοίβα/);
+  for (const push of ['κάνε ώθηση το 5', 'κάνε αύξηση το 5', 'κάνε απώθηση']) assert.match(say(`Λούμινα, ${push}.`)?.reply ?? '', /^Δεν υπάρχει στοίβα/, push);
+  assert.equal(repairInformatics('κάνε αύξηση κατά 5'), 'κάνε αύξηση κατά 5');
   // Drawn by hand, or spoken of by something on the slide: that may be what is meant.
   page.elements = [{ id: 's1', kind: 'stroke', points: [], color: '#000', width: 3 } as never];
   assert.doesNotMatch(say('Λούμινα, βάλε το 20 στην ουρά.')?.reply ?? '', /Δεν υπάρχει/);
@@ -293,6 +300,8 @@ test('«γράψε δίπλα πότε …» is a text beside the program, never
   for (const other of ['Λούμινα, άλλαξε το πρώτο σε αρχή', 'Λούμινα, γράψε δίπλα στη γραμμή ένα σχόλιο', 'Λούμινα, πρόσθεσε μια μεταβλητή']) assert.equal(notIntoTheProgram(edit, other, room), null, other);
   assert.deepEqual(nextToProgram([text], 'γράψε δίπλα πότε τη χρησιμοποιούμε', room), [{ ...text, near: 'p1', side: 'beside' }]);
   assert.deepEqual(nextToProgram([text], 'γράψε από κάτω πότε τη χρησιμοποιούμε', room), [{ ...text, near: 'p1', side: 'under' }]);
+  // The plan's own «right side of the slide» is the same place, less exactly.
+  assert.deepEqual(nextToProgram([{ ...text, position: 'right' } as VoiceAction], 'γράψε δίπλα πότε τη χρησιμοποιούμε', room), [{ ...text, near: 'p1', side: 'beside' }]);
   for (const own of [{ ...text, near: 'x' }, { ...text, position: 'top' } as VoiceAction]) assert.deepEqual(nextToProgram([own], 'γράψε δίπλα πότε τη χρησιμοποιούμε', room), [own]);
   assert.deepEqual(nextToProgram([text], 'γράψε δίπλα στη στοίβα τι είναι', room), [text]);
 });

@@ -13,10 +13,13 @@ export const asksBeside = (words: string): 'beside' | 'under' | null => {
 export const programsOn = (room: RoomState): BoardElement[] =>
   room.pages.find((p) => p.id === room.currentPageId)?.elements.filter((el) => el.kind === 'text' && Boolean(el.code)) ?? [];
 
-/** «Γράψε δίπλα …» with a program on the slide, and no place in the plan: it goes beside that program, not to a slide of its own. */
+/** The same place in the plan's words: the side of the slide, which may be under the program or behind a message. */
+const SAME_PLACE = { beside: 'right', under: 'bottom' };
+/** «Γράψε δίπλα …» with a program on the slide, and no other place in the plan: it goes beside that program, not to a slide of its own. */
 export function nextToProgram(steps: VoiceAction[], words: string, room: RoomState): VoiceAction[] {
   if (steps.length !== 1 || !isInformatics(room) || room.language === 'en') return steps;
   const [step] = steps, side = asksBeside(words), there = programsOn(room).pop();
-  if (!side || !there || step.kind !== 'write_on_board' || step.near || step.position || step.elementId) return steps;
-  return [{ ...step, near: there.id, side }];
+  if (!side || !there || step.kind !== 'write_on_board' || step.near || (step.position && step.position !== SAME_PLACE[side]) || step.elementId) return steps;
+  const { position: _, ...rest } = step;
+  return [{ ...rest, near: there.id, side }];
 }
