@@ -81,6 +81,8 @@ export const IDLE_CLOSE_MS = 100_000;
 const LATE_NAME_MS = 1500;
 /** The teacher's words may be written down after the call: how long they are waited for, and the pause that means they are complete. */
 const LATE_WORDS_MS = 1200;
+/** A program in place of the teacher's words: how long their own are waited for. */
+const OWN_WORDS_MS = 3000;
 /** And while a call is being prepared, this long: it is then replaced by what they say exactly. */
 const LATE_EXACT_MS = 6000;
 /** Ids of the calls the app makes by itself. */
@@ -203,7 +205,7 @@ export interface RealtimeHost {
   /** Are these words something the app does at once, without an AI call? */
   quick?(words: string): boolean;
   /** The command in what was heard, when the app knows exactly what it does: it goes before the tool the model picked. */
-  exactly?(heard: string): string | null;
+  exactly?(words: string, heard?: string): string | null;
   /** The command in what was heard, when the app can carry it out although the voice model did nothing. */
   undone?(heard: string): string | null;
   /** Is this a lesson of informatics? Its words are listened for, its rules told, and its commands done by their words. */
@@ -740,11 +742,13 @@ export class RealtimeSession {
   private async exactWords(words: string): Promise<{ command: string; own: boolean } | undefined> {
     const exactly = this.host.informatics?.() && this.host.exactly;
     if (!exactly) return undefined;
-    const known = words ? exactly(words) : null;
+    const known = words ? exactly(words, this.gate.saidNow()?.words) : null;
     if (known) return { command: known, own: true };
     // The teacher may already be saying the next thing: that is not what this call is about.
     const mine = this.gate.saidNow() ? this.sentence : null;
-    for (let waited = 0; waited < LATE_WORDS_MS; waited += 50) {
+    // A whole program is never what the teacher said: then their own words are worth a longer wait.
+    const most = words.includes('\n') ? OWN_WORDS_MS : LATE_WORDS_MS;
+    for (let waited = 0; waited < most; waited += 50) {
       const said = this.gate.saidNow();
       if (said && said.quietFor >= WORDS_COMPLETE_MS) break;
       await new Promise((r) => setTimeout(r, 50));
