@@ -4,7 +4,7 @@ import { isInformatics, repairInformatics } from '../shared/informatics';
 import { speechVocabulary } from '../shared/speechHints';
 import type { DiagramElement, RoomState, VoiceAction } from '../shared/types';
 import { coversHeard, DoneSaid, sameCommand } from '../server/ai/doneSaid';
-import { askedIn, exactlySaid, inTheLanguageTaught } from '../server/ai/spokenWords';
+import { askedIn, exactlySaid, inTheLanguageTaught, leftForTheApp, valuesLost } from '../server/ai/spokenWords';
 import { heardAction } from '../server/ai/voiceCommandEngine';
 import { stressRoom } from './benchmarks/stressIntents';
 
@@ -145,4 +145,31 @@ test('an array keeps its places when a value is deleted; a stack and a queue let
   queue.say('σχεδίασε μια ουρά με 3, 7, 9');
   assert.match(queue.say('βγάλε το 9')?.reply ?? '', /πρώτο στοιχείο.*3/);
   assert.deepEqual(rows(queue.say('βγάλε το 3 από την ουρά')), [['7', '9']]);
+});
+
+test('what the app carries out when she did nothing: commands with her name, never questions or talk', () => {
+  const room = stressRoom();
+  room.subject = 'Πληροφορική';
+  room.language = 'el';
+  assert.equal(leftForTheApp('Λούμινα, γράψε ένα πρόγραμμα που βρίσκει αν ένας αριθμός είναι άρτιος.', room), 'γράψε ένα πρόγραμμα που βρίσκει αν ένας αριθμός είναι άρτιος');
+  assert.equal(leftForTheApp('Λουμίνα, σχεδίασε μια στοίβα με 3, 7, 9.', room), 'σχεδίασε μια στοίβα με 3, 7, 9');
+  for (const talk of ['Λουμίνα, τι είναι η στοίβα;', 'σχεδίασε μια στοίβα με 3, 7, 9', 'Λουμίνα, σχεδίασε μια στοίβα με 3 τα νέα', 'Λουμίνα.', 'Η Μαρία σχεδίασε μια στοίβα.']) assert.equal(leftForTheApp(talk, room), null, talk);
+});
+
+test('values that could not be made out are asked for again, not made up', () => {
+  for (const [words, heard] of [['σχεδίασε μια στοίβα με 3 στοιχεία', 'Λουμίνα σχεδίασε μια στοίβα με 3 τα νέα'], ['σχεδίασε μια ουρά', 'Λουμίνα, σχεδίασε μια ουρά με άδτα δέλτα.']]) assert.match(valuesLost(words, heard) ?? '', /Πείτε τις ξανά/, heard);
+  for (const [words, heard] of [
+    ['σχεδίασε μια στοίβα', 'Λουμίνα, σχεδίασε μια στοίβα.'],
+    ['σχεδίασε μια στοίβα με 3 στοιχεία', 'Λουμίνα, σχεδίασε μια στοίβα με τρία στοιχεία.'],
+    ['σχεδίασε μια στοίβα με 4 θέσεις', 'Λουμίνα, σχεδίασε μια στοίβα με 4 θέσεις.'],
+    ['σχεδίασε μια στοίβα με 3, 7, 9', 'Λουμίνα, σχεδίασε μια στοίβα με 3 7 και 9'],
+    ['σχεδίασε μια ουρά', 'Λουμίνα, σχεδίασε μια ουρά με τυχαίους αριθμούς'],
+  ]) assert.equal(valuesLost(words, heard), null, heard);
+});
+
+test('the passes of a sort carry the letter of the array on the slide', () => {
+  const { say } = lesson();
+  say('φτιάξε έναν πίνακα Β με τους αριθμούς 14, 6, 9, 21, 3');
+  const sorted = say('ταξινόμησέ τον με φυσαλίδα')?.diagram?.spec as { head?: string[] } | undefined;
+  assert.deepEqual(sorted?.head, ['i', 'Β[1]', 'Β[2]', 'Β[3]', 'Β[4]', 'Β[5]']);
 });

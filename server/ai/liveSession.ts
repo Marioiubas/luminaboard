@@ -7,7 +7,7 @@ import { VOICE_LOOKUPS } from '../../shared/voiceLookups';
 import type { RealtimeToolResult, RealtimeServerMessage } from '../../shared/realtime';
 import { REALTIME_INFORMATICS, REALTIME_PROMPT } from '../prompts/liveLesson';
 import { SpeechGate } from './speechGate';
-import { DoneSaid, type DoneCommand } from './doneSaid';
+import { DoneSaid, sameCommand, type DoneCommand } from './doneSaid';
 import { wordsDecide } from './spokenWords';
 
 /**
@@ -83,7 +83,15 @@ const LATE_NAME_MS = 1500;
 const LATE_WORDS_MS = 1200;
 /** And while a call is being prepared, this long: it is then replaced by what they say exactly. */
 const LATE_EXACT_MS = 6000;
+/** Ids of the calls the app makes by itself. */
+const BY_APP = 'app-';
 const ALREADY_DONE: RealtimeToolResult = { status: 'done', summary: 'The step before already did everything this sentence asked for. Do not call it again, and say nothing more about it.' };
+/** She answered a command with words alone: this long after her turn the app carries it out itself. */
+const UNDONE_MS = 900;
+/** And when she did not answer at all. */
+const NO_ANSWER_MS = 5000;
+/** Said again within this long because she asked for it, such a command is not done twice. */
+const ASKED_AGAIN_MS = 9000;
 /** A command that takes longer than this to prepare shows as being worked on. */
 const SHOW_WORKING_MS = 700;
 /** «Κάνε το διάγραμμα ροής» waits this long for the program that is still being written. */
@@ -196,6 +204,8 @@ export interface RealtimeHost {
   quick?(words: string): boolean;
   /** The command in what was heard, when the app knows exactly what it does: it goes before the tool the model picked. */
   exactly?(heard: string): string | null;
+  /** The command in what was heard, when the app can carry it out although the voice model did nothing. */
+  undone?(heard: string): string | null;
   /** Is this a lesson of informatics? Its words are listened for, its rules told, and its commands done by their words. */
   informatics?(): boolean;
   /** Runs read-only look-ups. */
@@ -308,6 +318,11 @@ export class RealtimeSession {
   /** How many sentences were heard, and the commands in words still being prepared, with the sentence of each. */
   private sentence = 0;
   private making = new Map<string, { sentence: number; done: Promise<unknown> }>();
+  /** The sentence as it was written down, the last sentence a call was made for, and what the app did without one. */
+  private lastWords = '';
+  private callFor = -1;
+  private undoneTimer: NodeJS.Timeout | null = null;
+  private byApp: { command: string; at: number; sentence: number } | null = null;
 
   constructor(
     private host: RealtimeHost,
@@ -428,8 +443,11 @@ export class RealtimeSession {
         if (heard.trim() && (!before || before.quietFor > NEW_SENTENCE_MS)) {
           this.said.newWords();
           this.sentence++;
+          this.lastWords = '';
         }
+        this.lastWords += heard;
         this.gate.heard(heard);
+        this.watchUndone(NO_ANSWER_MS);
       }
       const said = (content.outputTranscription as { text?: string } | undefined)?.text;
       if (said) this.gate.reply({ kind: 'words', text: said });
@@ -444,10 +462,13 @@ export class RealtimeSession {
         this.host.send({ type: 'rt:turn_done' });
         // A new turn starts fresh: an unfinished step only blocks the calls made with it.
         this.blockedBy = null;
+        this.watchUndone(UNDONE_MS);
       }
     }
     const call = msg.toolCall as { functionCalls?: FunctionCall[] } | undefined;
     if (call?.functionCalls?.length) {
+      // A call can come before the words it belongs to.
+      this.callFor = Math.max(this.callFor, this.gate.saidNow() ? this.sentence : this.sentence + 1);
       for (const fc of call.functionCalls) this.dispatch(fc);
     }
     const cancel = msg.toolCallCancellation as { ids?: string[] } | undefined;
@@ -462,6 +483,30 @@ export class RealtimeSession {
       old.close();
       this.connect();
     }
+  }
+
+  /** She heard a command well and did nothing with it («δεν ακούστηκε καθαρά, πες το ξανά»): then the app does it. */
+  private watchUndone(afterMs: number): void {
+    if (this.undoneTimer) clearTimeout(this.undoneTimer);
+    this.undoneTimer = null;
+    if (!this.host.undone || !this.host.asSaid || !this.host.informatics?.() || !this.lastWords) return;
+    const { sentence } = this;
+    this.undoneTimer = setTimeout(() => {
+      this.undoneTimer = null;
+      if (this.state !== 'live' || this.sentence !== sentence || this.callFor >= sentence) return;
+      const command = this.host.undone!(this.lastWords);
+      if (!command || this.said.has(command) || this.saidAgain(command)) return;
+      this.callFor = sentence;
+      this.byApp = { command, at: Date.now(), sentence };
+      this.host.log?.('[realtime] a command left undone was carried out by its words');
+      this.dispatch({ id: `${BY_APP}${++this.seq}`, name: 'as_said', args: { words: command } });
+    }, afterMs);
+  }
+
+  /** The teacher repeats, as she asked, what the app has done in the meantime. */
+  private saidAgain(command: string): boolean {
+    const did = this.byApp;
+    return Boolean(did && did.sentence !== this.sentence && Date.now() - did.at < ASKED_AGAIN_MS && sameCommand(did.command, command));
   }
 
   /** Sends a call to its lane: instant and background calls do not wait in the queue. */
@@ -520,6 +565,8 @@ export class RealtimeSession {
       this.said.end(entry, !this.cancelled.has(fc.id) && /^(?:done|running|needs_confirmation)$/.test(result.status));
     }
     if (this.cancelled.has(fc.id)) return;
+    // The model made no such call: it only sees what changed on the board.
+    if (fc.id.startsWith(BY_APP)) return;
     const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
     // A slow tool's answer arrives after Lumina moved on: she says it when she is free.
     if (SLOW_TOOL_KINDS.has(fc.name) || fc.name === 'as_said') response.scheduling = quiet && fc.name === 'as_said' ? 'SILENT' : 'WHEN_IDLE';
@@ -682,6 +729,7 @@ export class RealtimeSession {
   private async repeats(exact: { command: string; own: boolean } | undefined, words: string): Promise<boolean> {
     // Nothing new was heard yet: new words may be a moment behind the call.
     for (let waited = 0; this.said.any && !this.gate.saidNow() && waited < LATE_WORDS_MS; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    if (exact && this.saidAgain(exact.command)) return true;
     if (exact?.own) return this.said.has(exact.command);
     // What was heard is one command as a whole, and her own reading of it has been carried out: that was it.
     if (exact) return this.said.any;
@@ -810,6 +858,7 @@ export class RealtimeSession {
     for (const t of [this.idleTimer, this.minuteTimer]) if (t) clearInterval(t);
     if (this.contextTimer) clearInterval(this.contextTimer);
     if (this.contextSoon) clearTimeout(this.contextSoon);
+    if (this.undoneTimer) clearTimeout(this.undoneTimer);
     this.contextSoon = null;
     recordRealtimeSession(this.stats());
     for (const p of [...this.pending.values()]) p.resolve({ status: 'cancelled', summary: 'The voice session ended.' });

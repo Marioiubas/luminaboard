@@ -501,6 +501,48 @@ test('informatics: words written down only while her own version is being made s
   }
 });
 
+test('informatics: a command heard well and left undone is carried out by the app, once', async () => {
+  const asked: string[] = [];
+  const g = await fakeGemini(), h = informaticsHost(asked, { undone: (heard) => (/Λούμινα, κύκλωσε το 12/.test(heard) ? 'κύκλωσε το 12' : null) });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 300, slowToolWaitMs: 300 });
+  const hear = (text: string) => g.say({ serverContent: { inputTranscription: { text } } });
+  const talk = (text: string) => { g.say({ serverContent: { outputTranscription: { text } } }); g.say({ serverContent: { turnComplete: true } }); };
+  const call = (id: string, words: string) => g.say({ toolCall: { functionCalls: [{ id, name: 'as_said', args: { words } }] } });
+  const told = (id: string) => g.until((m) => JSON.stringify(m).includes(`"${id}"`), 6000);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    hear('Λούμινα, ');
+    hear('κύκλωσε το 12.');
+    talk('Δεν ακούστηκε καθαρά, πες το ξανά.');
+    const made = await h.until('rt:tool_call', 4000);
+    assert.equal(made.steps[0].kind, 'organise');
+    s.toolResult(made.callId, { status: 'done', summary: 'ok' });
+    await pause(100);
+    assert.ok(!responses(g.got).length, 'the model made no call, so it gets no answer to one');
+    // The teacher says it again, as she asked: it is already there.
+    await pause(2600);
+    hear('Λούμινα, κύκλωσε το 12.');
+    call('u1', 'κύκλωσε το 12');
+    await told('u1');
+    assert.match(responses(g.got).find((r) => r.id === 'u1')!.response.summary, /already did everything/);
+    talk('Έγινε.');
+    await pause(1200);
+    assert.deepEqual(asked, ['κύκλωσε το 12']);
+    // Lesson talk, or a question she answers herself, stays as it is.
+    hear('Η στοίβα έχει μία κορυφή.');
+    talk('');
+    await pause(1200);
+    assert.equal(asked.length, 1);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('an answer in words is said and changes nothing on the board', async () => {
   const g = await fakeGemini(), h = informaticsHost([], { asSaid: async () => [{ kind: 'answer', reply: 'Υποχείλιση: η στοίβα είναι άδεια.' } as VoiceAction] });
   const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
