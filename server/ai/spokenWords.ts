@@ -4,6 +4,7 @@ import type { RoomState, VoiceAction } from '../../shared/types';
 import { splitWakePhrase } from '../../shared/wakePhrase';
 import { changedNodes, nodesFrom } from './exactNodes';
 import { VERB } from './exactWords';
+import { asksBeside, programsOn } from './besideProgram';
 import { programRule } from './programs';
 import { foldedWithDigits } from './spokenNumbers';
 import { instantAction } from './voiceCommandEngine';
@@ -72,7 +73,7 @@ export function leftForTheApp(heard: string, room: RoomState, pointed: Parameter
 /** «Σχεδίασε μια στοίβα με 3 τα νέα»: values were said, and could not be made out. Then she asks, and draws no example with numbers of its own. */
 export function valuesLost(words: string, heard: string): string | null {
   const plain = (s: string) => foldGreek(s).replace(/[\s.,;!·]+/g, ' ').trim();
-  if (halfHeard(heard) || (mixed(heard) && (mixed(words) || !valuesIn(words)))) return ASK_VALUES;
+  if (halfHeard(heard) || (mixed(heard) && (mixed(words) || !valuesIn(words))) || (mixed(words) && noneHeard(heard))) return ASK_VALUES;
   const drawn = /(?:^| )(στοιβα|ουρα)(?: (?:με|απο) \d+ (?:στοιχεια|θεσεισ|αριθμουσ|τιμεσ))?$/.exec(plain(words));
   if (!drawn) return null;
   const values = new RegExp(`(?:^| )${drawn[1]} με (?:τα |τισ |τουσ )?(?:στοιχεια |τιμεσ |αριθμουσ )?(.+)$`).exec(plain(heard))?.[1];
@@ -98,6 +99,12 @@ function halfHeard(heard: string): boolean {
   return !NOT_VALUES.test(said) && !values.others.includes(values.all[values.all.length - 1]) && !values.others.some((w) => VERB.test(`${w} `) || /(?:σε|ξε|ψε)$/.test(w));
 }
 
+/** «Ουρά με άδεια δίτα»: not one of its values could be made out. */
+function noneHeard(heard: string): boolean {
+  const values = valuesIn(heard);
+  return Boolean(values && values.others.length && values.others.length === values.all.length && values.all.length <= 4 && !NOT_VALUES.test(values.all.join(' ')));
+}
+
 /** «Ουρά με 4 δέλτα» for «άλφα, βήτα, γάμα»: one number and one letter are not the values of a stack. */
 function mixed(heard: string): boolean {
   const values = valuesIn(heard);
@@ -112,7 +119,9 @@ export function asWrittenDown(words: string, heard: string, room: RoomState): st
   if (!hers || !theirs || theirs.others.length || theirs.all.join() === hers.all.join()) return words;
   // One more than was written down, and it is a value twice: «3, 9, 8, 9» for «3, 7, 9».
   const doubled = theirs.all.length >= 3 && hers.all.length > theirs.all.length && new Set(hers.all).size < hers.all.length && new Set(theirs.all).size === theirs.all.length;
-  if (theirs.all.length !== hers.all.length && !doubled) return words;
+  // One fewer than was written down, and the others the same: «3, 9» for «3, 7, 9».
+  const dropped = theirs.all.length >= 3 && hers.all.length >= 2 && hers.all.length < theirs.all.length && hers.all.join() === theirs.all.filter((v) => hers.all.includes(v)).join();
+  if (theirs.all.length !== hers.all.length && !doubled && !dropped) return words;
   return exactlySaid(heard, room) ?? words;
 }
 
@@ -143,6 +152,16 @@ export function ownProgram(words: string, heard: string, room: RoomState): Voice
   const there = room.pages.find((p) => p.id === room.currentPageId)?.elements.filter((el) => el.kind === 'text' && Boolean(el.code)).pop();
   const side = /διπλα|δεξια/.test(said) ? 'beside' as const : 'under' as const;
   return { kind: 'write_on_board', text: words.trim(), code: 'glossa', ...(there ? { near: there.id, side } : {}) };
+}
+
+const CHANGES = /αλλαξ|διορθ|αντι |μετατρ|αντικατ|σβησ|βελτιω|ξαναγραψ|κανε το|σχολι|μεσα στ|στη γραμμη/;
+/** «Γράψε δίπλα πότε τη χρησιμοποιούμε» is a text beside the program: she must not write it into the program. */
+export function notIntoTheProgram(step: VoiceAction, heard: string, room: RoomState): string | null {
+  if (step.kind !== 'edit_element' || !step.text || !isInformatics(room) || room.language === 'en') return null;
+  const words = askedIn(heard, room);
+  if (!asksBeside(words) || CHANGES.test(foldGreek(words))) return null;
+  const on = programsOn(room);
+  return on.some((el) => el.id === step.elementId) || (!step.elementId && on.length > 0) ? words : null;
 }
 
 /** Python only when it was said: in this lesson «πρόγραμμα» is an algorithm or ΓΛΩΣΣΑ. */
