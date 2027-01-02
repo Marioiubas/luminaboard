@@ -120,5 +120,17 @@ run(async () => {
   await sleep(2600);
   const [lostWords] = await say('βάλε το μπαλ τόξο.', ['split_board', { how: 'columns', count: 2 }]);
   check('a sentence nobody could make out changes nothing', /Πείτε το ξανά/.test(lostWords?.summary ?? '') && (await slide()).elements.length === 1, JSON.stringify(lostWords));
+  await sleep(2600);
+  const [noTimer] = await say('βάλε το μπαλ τόξο.', ['start_timer', { seconds: 600 }]);
+  check('no timer nobody asked for', /Πείτε το ξανά/.test(noTimer?.summary ?? ''), JSON.stringify(noTimer));
+  // A program of her own in place of the teacher's words.
+  await say('νέα διαφάνεια.', ['new_slide', {}]);
+  await until(async () => (await slide()).count === before + 6);
+  await say('γράψε πώς διαβάζουμε έναν πίνακα.', ['as_said', { words: 'γράψε πώς διαβάζουμε έναν πίνακα' }]);
+  await until(async () => /Διάβασε Α\[i\]/.test(await texts()));
+  await sleep(2600);
+  const [below] = await say('γράψε από κάτω και πώς βγαίνουν όλα αυτά στην οθόνη.', ['as_said', { words: 'Για i από 1 μέχρι Ν\n   Γράψε Α[i]\nΤέλος_επανάληψης' }]);
+  check('her own program goes below the one there, not over it', await until(async () => { const t = (await slide()).elements.filter((e) => e.kind === 'text'); return t.length === 2 && /Διάβασε/.test(t[0].text) && /Γράψε/.test(t[1].text) && t[1].y > t[0].y; }), `${JSON.stringify(below)} ${await texts()}`);
+  await shot('own-program');
   check('no page errors', !errors.length, errors.join(' | '));
 });

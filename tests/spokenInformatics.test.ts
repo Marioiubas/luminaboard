@@ -4,7 +4,7 @@ import { isInformatics, repairInformatics } from '../shared/informatics';
 import { speechVocabulary } from '../shared/speechHints';
 import type { DiagramElement, RoomState, VoiceAction } from '../shared/types';
 import { coversHeard, DoneSaid, sameCommand } from '../server/ai/doneSaid';
-import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, leftForTheApp, notAskedFor, valuesLost } from '../server/ai/spokenWords';
+import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, leftForTheApp, notAskedFor, ownProgram, valuesLost } from '../server/ai/spokenWords';
 import { heardAction } from '../server/ai/voiceCommandEngine';
 import { stressRoom } from './benchmarks/stressIntents';
 
@@ -213,4 +213,45 @@ test('a tool nothing in the sentence speaks of is not used', () => {
     ['split_board', 'Λούμινα, χώρισε τον πίνακα στα δύο'], ['split_board', 'Λούμινα, θέλω τρεις στήλες'], ['add_sticky', 'Λούμινα, βάλε ένα αυτοκόλλητο'], ['add_sticky', 'Λούμινα, βάλε ένα σημείωμα'], ['write_on_board', 'Λούμινα, βάλε μες το τόκτο.'],
   ]) assert.equal(notAskedFor(kind, heard, room), null, `${kind}: ${heard}`);
   assert.equal(notAskedFor('split_board', 'Λούμινα, βάλε μες το τόκτο.', { ...room, subject: 'Φυσική' }), null);
+});
+
+test('«με φυσαλίδα» written down as another word sorts the array, upwards', () => {
+  for (const heard of ['Λούμινα, ταξινόμησε το Μεφιστοφελίδα.', 'Λούμινα, αχινόμησε τον Μεφισοφελίδα.']) {
+    const { room, say } = lesson();
+    say('φτιάξε έναν πίνακα Β με τους αριθμούς 14, 6, 9, 21, 3');
+    // She took it for «φθίνουσα»: what was written down says otherwise.
+    assert.match(asWrittenDown('ταξινόμησέ τον με φθίνουσα σειρά', heard, room), /φυσαλίδα/, heard);
+    assert.deepEqual(rows(say(heard))?.at(-1)?.slice(1), ['3', '6', '9', '14', '21'], heard);
+  }
+  const { room } = lesson();
+  assert.match(asWrittenDown('ταξινόμησέ τον με φθίνουσα σειρά', 'ταξινόμησέ τον με φθίνουσα σειρά', room), /φθίνουσα/);
+});
+
+test('a value she passed on twice gives way to what was written down', () => {
+  const { room } = lesson();
+  assert.match(asWrittenDown('σχεδίασε μια στοίβα με 3, 9, 8, 9', 'Δουμίνα σχεδίασε μια στοίβα με τρία τα νέα.', room), /επτά, εννέα|επτά εννέα/);
+  assert.equal(asWrittenDown('σχεδίασε μια στοίβα με 3, 7, 9, 4', 'Λούμινα, σχεδίασε μια στοίβα με 3, 7, 9', room), 'σχεδίασε μια στοίβα με 3, 7, 9, 4');
+});
+
+test('one number and one letter are not the values of a queue', () => {
+  const heard = 'Λουμίνα, σχεδίασε μια ουρά με 4 δέλτα.';
+  assert.match(valuesLost('σχεδίασε μια ουρά με 4 δέλτα', heard) ?? '', /Πείτε τις ξανά/);
+  assert.equal(valuesLost('σχεδίασε μια ουρά με άλφα, βήτα, γάμα', heard), null);
+  assert.equal(valuesLost('σχεδίασε μια ουρά με 4, 5', 'Λουμίνα, σχεδίασε μια ουρά με 4, 5'), null);
+});
+
+test('no timer without a word about time', () => {
+  const { room } = lesson();
+  assert.match(notAskedFor('start_timer', 'Λούμινα, βάλε μεσοτόκτο.', room) ?? '', /Πείτε το ξανά/);
+  for (const heard of ['Λούμινα, βάλε χρονόμετρο', 'Λούμινα, βάλε δέκα λεπτά', 'Λούμινα, δώσε τους μισή ώρα', 'δέκα', 'πέντε', 'Λούμινα, αντίστροφη μέτρηση από το 10', '']) assert.equal(notAskedFor('start_timer', heard, room), null, heard);
+});
+
+test('a program of her own in place of the words is written below, over nothing', () => {
+  const { room } = lesson(), code = 'Για i από 1 μέχρι Ν\n   Γράψε Α[i]\nΤέλος_επανάληψης';
+  assert.equal(ownProgram(code, '', room)?.near, undefined);
+  const page = room.pages.find((p) => p.id === room.currentPageId)!;
+  page.elements = [{ id: 'p1', kind: 'text', x: 60, y: 84, text: 'Για i από 1 μέχρι Ν\n   Διάβασε Α[i]\nΤέλος_επανάληψης', fontSize: 30, color: '#000', code: 'glossa' } as never];
+  assert.deepEqual(ownProgram(code, 'Λούμινα, γράψε από κάτω πώς τον εμφανίζουμε.', room), { kind: 'write_on_board', text: code, code: 'glossa', near: 'p1', side: 'under' });
+  assert.equal(ownProgram(code, 'Λούμινα, άλλαξε το πρόγραμμα να εμφανίζει τον πίνακα', room), null);
+  assert.equal(ownProgram('γράψε από κάτω πώς τον εμφανίζουμε', '', room), null);
 });

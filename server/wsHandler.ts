@@ -43,7 +43,7 @@ import { RealtimeSession, SLOW_TOOL_KINDS, readToolResult } from './ai/liveSessi
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
-import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, notAskedFor, valuesLost } from './ai/spokenWords';
+import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, notAskedFor, ownProgram, valuesLost } from './ai/spokenWords';
 import { isInformatics } from '../shared/informatics';
 import { withoutName } from '../shared/wakePhrase';
 import { learningFor, runVoiceLookups } from './ai/voiceLookups';
@@ -347,9 +347,9 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           return { text: ctx.text, signature: createHash('sha1').update(ctx.text).digest('base64') };
         },
         informatics: () => { const room = roomManager.getRoom(roomCode); return Boolean(room && isInformatics(room)); },
-        exactly: (heard) => {
-          const room = roomManager.getRoom(roomCode);
-          return room ? exactlySaid(heard, room, pointedAt()) : null;
+        exactly: (words, heard) => {
+          const room = roomManager.getRoom(roomCode), known = room ? exactlySaid(words, room, pointedAt()) : null;
+          return known && heard && room ? asWrittenDown(known, heard, room) : known;
         },
         undone: (heard) => {
           const room = roomManager.getRoom(roomCode);
@@ -367,6 +367,8 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const text = isInformatics(room) ? askedIn(room.language === 'en' ? words : asWrittenDown(words, heard, room), room) : words;
           const unclear = isInformatics(room) && room.language !== 'en' && heard ? valuesLost(text, heard) : null;
           if (unclear) return [{ kind: 'none', reply: unclear }];
+          const own = ownProgram(words, heard, room);
+          if (own) return [own];
           const run = async () => (await interpretVoiceCommand({
             text, alsoHeard: heard && heard !== words ? [withoutName(heard)] : undefined, room, ...pointedAt(), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), files: filesOf(roomCode),
             handwriting: page ? () => handwritingFor(roomCode, page.id, inkKey(page.elements), writingWait(text, page.elements, false)) : undefined,
