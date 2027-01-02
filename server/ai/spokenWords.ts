@@ -1,10 +1,11 @@
-import { isInformatics, repairInformatics, stackOnSlide } from '../../shared/informatics';
+import { isInformatics, repairInformatics, heldBySlide } from '../../shared/informatics';
 import type { LabVoice } from '../../shared/lab/voice';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { splitWakePhrase } from '../../shared/wakePhrase';
 import { changedNodes, nodesFrom } from './exactNodes';
 import { VERB } from './exactWords';
 import { programRule } from './programs';
+import { foldedWithDigits } from './spokenNumbers';
 import { instantAction } from './voiceCommandEngine';
 import { foldGreek } from './voiceRulesEl';
 
@@ -19,7 +20,7 @@ import { foldGreek } from './voiceRulesEl';
 const ABOUT_CONTENT = new Set<string>([
   'write_on_board', 'write_program', 'write_formula', 'plot', 'organise', 'draw_diagram', 'visualise', 'write_notes', 'open_lab', 'study_function', 'build_simulation',
   'add_shape', 'add_sticky', 'edit_element', 'delete_element', 'copy_element', 'open_tool', 'arrange', 'text_lines', 'instrument', 'highlight_element', 'connect_elements',
-  'make_table', 'solve_steps', 'mark_element', 'name_parts', 'set_parameter', 'run_experiment', 'similar_exercise', 'make_interactive', 'calculate', 'chance', 'as_said',
+  'set_background', 'split_board', 'make_table', 'solve_steps', 'mark_element', 'name_parts', 'set_parameter', 'run_experiment', 'similar_exercise', 'make_interactive', 'calculate', 'chance', 'as_said',
 ]);
 export const wordsDecide = (kind: string): boolean => ABOUT_CONTENT.has(kind);
 
@@ -27,7 +28,7 @@ export const wordsDecide = (kind: string): boolean => ABOUT_CONTENT.has(kind);
 export function askedIn(heard: string, room: RoomState): string {
   let words = heard.trim();
   for (let split = splitWakePhrase(words); split?.command; split = splitWakePhrase(words)) words = split.command;
-  return repairInformatics(words.replace(/[\s.,;!·;]+$/u, ''), stackOnSlide(room)).trim();
+  return repairInformatics(words.replace(/[\s.,;!·;]+$/u, ''), heldBySlide(room)).trim();
 }
 
 /** Is this drawing a linked list or a search tree that the app draws, or changes, by itself? */
@@ -40,7 +41,13 @@ export function isNodes(action: VoiceAction, room: RoomState): boolean {
 /** The command in what was heard, when the app knows exactly what it does in a lesson of informatics. */
 export function exactlySaid(heard: string, room: RoomState, pointed: { touchedId?: string; selectedIds?: string[]; lab?: LabVoice } = {}): string | null {
   if (!isInformatics(room) || room.language === 'en') return null;
-  const words = askedIn(heard, room);
+  const words = askedIn(heard, room), known = knownExactly(words, room, pointed);
+  if (known) return known;
+  // Her name can come out as other words («δύο μήνες, σχεδίασε μια στοίβα …»): the command starts at its verb.
+  const late = /^(?:[\p{L}]+[ ,]+){1,2}?(?=(?:σχεδιασε|φτιαξε|γραψε|κυκλωσε|ταξινομησε|ζωγραφισε) )/u.exec(foldGreek(words))?.[0];
+  return late && !/(?:^|[ ,])(?:μην?|δεν|να|αν|οταν|πωσ|ποιοσ|τι|γιατι|και|θα|που|οπωσ)[ ,]/.test(late) ? knownExactly(words.slice(late.length), room, pointed) : null;
+}
+function knownExactly(words: string, room: RoomState, pointed: { touchedId?: string; selectedIds?: string[]; lab?: LabVoice }): string | null {
   // Two sentences are two commands: each has a tool call of its own.
   if (!words || words.length > 400 || /[.!;;]\s+\p{Lu}/u.test(words)) return null;
   if (programRule(words, room, pointed)) return words;
@@ -65,11 +72,53 @@ export function leftForTheApp(heard: string, room: RoomState, pointed: Parameter
 /** «Σχεδίασε μια στοίβα με 3 τα νέα»: values were said, and could not be made out. Then she asks, and draws no example with numbers of its own. */
 export function valuesLost(words: string, heard: string): string | null {
   const plain = (s: string) => foldGreek(s).replace(/[\s.,;!·]+/g, ' ').trim();
+  const garbled = halfHeard(heard);
+  if (garbled) return ASK_VALUES;
   const drawn = /(?:^| )(στοιβα|ουρα)(?: (?:με|απο) \d+ (?:στοιχεια|θεσεισ|αριθμουσ|τιμεσ))?$/.exec(plain(words));
   if (!drawn) return null;
   const values = new RegExp(`(?:^| )${drawn[1]} με (?:τα |τισ |τουσ )?(?:στοιχεια |τιμεσ |αριθμουσ )?(.+)$`).exec(plain(heard))?.[1];
-  if (!values || /θεσ|στοιχει|αριθμο|τιμ[εη]|τυχαι|παραδειγμ|βελ|ωθησ|εισαγωγ|εξαγωγ|πινακ|λιστα|χρωμ/.test(values)) return null;
-  return 'Δεν άκουσα καθαρά τις τιμές. Πείτε τις ξανά, μία μία.';
+  if (!values || NOT_VALUES.test(values)) return null;
+  return ASK_VALUES;
+}
+const ASK_VALUES = 'Δεν άκουσα καθαρά τις τιμές. Πείτε τις ξανά, μία μία.';
+const NOT_VALUES = /θεσ|στοιχει|αριθμο|τιμ[εη]|τυχαι|παραδειγμ|βελ|ωθησ|εισαγωγ|εξαγωγ|πινακ|λιστα|χρωμ|διαφαν|διπλα|κατω|πανω|δεξια|αριστερα|(?:^| )(?:σε|στο|στη|στην|οπου|που|για)(?: |$)/;
+
+/** What follows «στοίβα με …», its mishearings put right, as single values and other words. */
+function valuesIn(heard: string): { all: string[]; others: string[] } | null {
+  const said = /(?:^| )(?:στοιβα|ουρα) με (?:τα |τισ |τουσ )?(?:στοιχεια |τιμεσ |αριθμουσ )?(.+)$/.exec(foldedWithDigits(repairInformatics(heard)).replace(/[\s.,;!·]+/g, ' ').trim())?.[1];
+  if (!said) return null;
+  const all = said.split(' ').filter((w) => w !== 'και'), others = all.filter((w) => !/^(?:-?\d+|[a-zα-ω])$/.test(w));
+  return { all, others };
+}
+
+/** «Ουρά με άδεια δέλτα», «στοίβα με τρία θα εννέα»: some values and words that are none. «Ουρά με 5 πελάτες» is heard well. */
+function halfHeard(heard: string): boolean {
+  const values = valuesIn(heard);
+  if (!values || !values.others.length || values.others.length > 3 || values.others.length === values.all.length) return false;
+  const said = values.all.join(' ');
+  return !NOT_VALUES.test(said) && !values.others.includes(values.all[values.all.length - 1]) && !values.others.some((w) => VERB.test(`${w} `) || /(?:σε|ξε|ψε)$/.test(w));
+}
+
+/** The words she passed on, unless the values written down for the same stack or queue are others: «3, 8, 9» for «τρία, επτά, εννέα». */
+export function asWrittenDown(words: string, heard: string, room: RoomState): string {
+  const hers = valuesIn(words), theirs = hers && !hers.others.length ? valuesIn(heard) : null;
+  if (!hers || !theirs || theirs.others.length || theirs.all.length !== hers.all.length || theirs.all.join() === hers.all.join()) return words;
+  return exactlySaid(heard, room) ?? words;
+}
+
+/**
+ * Tools the voice model falls back on when it could not make out a sentence («βάλε μες το τόκτο» split the board).
+ * They need a word of their own in what was written down; without one she asks.
+ */
+const NEEDS_WORD: Record<string, RegExp> = {
+  set_background: /φοντ|φωτο|μαυρ|ασπρ|λευκ|πρασιν|μπλε|σκουρ|σκοτειν|ανοιχτ|φωτειν|χρωμ|τετραγων|πλεγμα|γραμμ|ριγ|τελει|κουκκιδ|κουκιδ|χαρτι|μιλιμετρ|καρε|πενταγραμμ|αξον|κιμωλ|καθαρ|background|grid/,
+  split_board: /χωρι[σζ]|μερη|μερισ|στηλ|μεση|μισ|διαιρ|κομματ|τμημα|αριστερ|δεξι|split|(?:^| )(?:δυο|2|τρια|3)(?: |$)/,
+  add_sticky: /κολλητ|σημειω|χαρτακ|καρτ|ποστ|στικερ|κιτριν|sticky|post/,
+};
+export function notAskedFor(kind: string, heard: string, room: RoomState): string | null {
+  const needs = NEEDS_WORD[kind], said = foldGreek(heard).replace(/[\s.,;!·]+/g, ' ').trim();
+  if (!needs || room.language === 'en' || !isInformatics(room) || !/[α-ω]{3}/.test(said) || needs.test(said)) return null;
+  return 'Δεν άκουσα καθαρά τι να κάνω. Πείτε το ξανά.';
 }
 
 /** Python only when it was said: in this lesson «πρόγραμμα» is an algorithm or ΓΛΩΣΣΑ. */

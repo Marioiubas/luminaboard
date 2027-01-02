@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, vagueNames, variablesOf } from '../shared/lab/programNames';
+import { evenNames, logicalRead, nameTwice, ownTitle, realInWhole, renamed, rightTypes, shortDeclarations, usedOnly, givenOnly, vagueNames, variablesOf } from '../shared/lab/programNames';
 import { runProgram } from '../shared/lab/program';
 import { programRule, writeProgram } from '../server/ai/programs';
 import { setJsonAIForTests } from '../server/ai/providerRunner';
@@ -158,4 +158,13 @@ test('a declaration too long for the board goes on a second line of its kind', (
   assert.deepEqual(out.split('\n').slice(2, 4), ['   ΠΡΑΓΜΑΤΙΚΕΣ: πωλήσεις[10, 12], σύνολο_καταστήματος[10], σύνολο_μήνα[12]', '   ΠΡΑΓΜΑΤΙΚΕΣ: μέγιστο_σύνολο, ελάχιστο_σύνολο']);
   assert.deepEqual(runProgram(out)?.result.output, runProgram(long)?.result.output);
   assert.equal(shortDeclarations(out), out);
+});
+
+test('what an algorithm sets by itself at once is not among its data', () => {
+  const sum = (data: string) => `Αλγόριθμος Άθροισμα_100\n${data}   πλήθος ← 100\n   άθροισμα ← 0\n   Για i από 1 μέχρι πλήθος\n      Διάβασε αριθμός\n      άθροισμα ← άθροισμα + αριθμός\n   Τέλος_επανάληψης\n   Εμφάνισε άθροισμα\nΤέλος Άθροισμα_100`;
+  assert.equal(givenOnly(sum('   Δεδομένα // πλήθος //\n')), sum(''));
+  assert.equal(givenOnly(sum('   Δεδομένα // πλήθος, όριο //\n')), sum('   Δεδομένα // όριο //\n'));
+  // Given and changed later on: it stays.
+  const kept = 'Αλγόριθμος Διαίρεση\n   Δεδομένα // χ, ψ //\n   πηλίκο ← 0\n   Όσο χ >= ψ επανάλαβε\n      χ ← χ - ψ\n      πηλίκο ← πηλίκο + 1\n   Τέλος_επανάληψης\n   χ ← 0\n   Εμφάνισε πηλίκο\nΤέλος Διαίρεση';
+  assert.equal(givenOnly(kept), kept);
 });

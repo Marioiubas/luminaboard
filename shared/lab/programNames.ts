@@ -111,6 +111,23 @@ export function usedOnly(source: string): string {
   return parsed(out) ? out : source;
 }
 
+/** «Δεδομένα // πλήθος //» and then «πλήθος ← 100»: what the algorithm sets by itself at once is not given to it. */
+export function givenOnly(source: string): string {
+  const lines = source.split('\n'), at = lines.findIndex((l) => /^\s*Δεδομένα\s*\/\/.*\/\/\s*$/u.test(l));
+  if (at < 0) return source;
+  const set = new Set<string>();
+  // Only the lines that give a plain number, one under the other: after them a name may have been read.
+  for (const l of lines.slice(at + 1)) {
+    const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*←\s*-?\d+(?:\.\d+)?\s*$/u.exec(l);
+    if (!m) break;
+    set.add(foldWord(m[1]));
+  }
+  const names = lines[at].replace(/^[^/]*\/\/|\/\/\s*$/g, '').split(/,(?![^[]*\])/).map((n) => n.trim()).filter(Boolean), kept = names.filter((n) => !set.has(foldWord(n)));
+  if (kept.length === names.length) return source;
+  const out = [...lines.slice(0, at), ...(kept.length ? [`${/^\s*/.exec(lines[at])![0]}Δεδομένα // ${kept.join(', ')} //`] : []), ...lines.slice(at + 1)].join('\n');
+  return parsed(out) ? out : source;
+}
+
 /** A name as the program writes it: read by the language, it has lost its accents and its small letters. */
 const asWritten = (source: string, name: string): string => plainProgram(source).match(WORD)?.find((w) => foldWord(w) === foldWord(name)) ?? name;
 

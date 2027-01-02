@@ -43,7 +43,7 @@ import { RealtimeSession, SLOW_TOOL_KINDS, readToolResult } from './ai/liveSessi
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
-import { askedIn, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, valuesLost } from './ai/spokenWords';
+import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, notAskedFor, valuesLost } from './ai/spokenWords';
 import { isInformatics } from '../shared/informatics';
 import { withoutName } from '../shared/wakePhrase';
 import { learningFor, runVoiceLookups } from './ai/voiceLookups';
@@ -364,7 +364,7 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
           const page = room.pages.find((p) => p.id === room.currentPageId);
-          const text = isInformatics(room) ? askedIn(words, room) : words;
+          const text = isInformatics(room) ? askedIn(room.language === 'en' ? words : asWrittenDown(words, heard, room), room) : words;
           const unclear = isInformatics(room) && room.language !== 'en' && heard ? valuesLost(text, heard) : null;
           if (unclear) return [{ kind: 'none', reply: unclear }];
           const run = async () => (await interpretVoiceCommand({
@@ -377,6 +377,10 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
           const step = inTheLanguageTaught(picked, heard, room);
+          // A drawing of her own for a stack whose values could not be made out, or a tool nothing in the sentence speaks of.
+          const pile = isInformatics(room) && room.language !== 'en' && /^(?:organise|draw_diagram|visualise|open_lab)$/.test(step.kind) && !step.elementId ? /στοίβα|ουρά/i.exec(heard)?.[0] : undefined;
+          const unclear = notAskedFor(step.kind, heard, room) ?? (pile ? valuesLost(`σχεδίασε μια ${pile}`, heard) : null);
+          if (unclear) return [{ kind: 'none', reply: unclear }];
           const ctx = lastCtx || buildVoiceContext(room, { selectedIds: realtimeSelection.get(target), lab: realtimeLab.get(target) });
           const run = () =>
             finishVoiceSteps([step], { text: '', room, selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode) }, ctx);

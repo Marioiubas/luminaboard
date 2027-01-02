@@ -1,5 +1,5 @@
 import { findCommonFormula } from '../../shared/commonFormulas';
-import { isInformatics, repairInformatics, stackOnSlide } from '../../shared/informatics';
+import { isInformatics, repairInformatics, heldBySlide } from '../../shared/informatics';
 import type { VoiceCommandContext } from '../../shared/types';
 import { GRADE_NAMES } from '../../shared/books';
 import { labsForLesson } from '../../shared/books/labs';
@@ -1323,7 +1323,7 @@ const REMOVES = new Set(['clear_board', 'delete_slide', 'delete_element', 'end_l
  */
 export function heardAction(text: string, alsoHeard: string[], room: RoomState, pointed: Pointed = {}): { action: VoiceAction | null; backup?: VoiceAction; text: string } {
   if (!hasGreek(text)) text = repairMathsEnglish(text);
-  else if (isInformatics(room)) text = repairInformatics(text, stackOnSlide(room));
+  else if (isInformatics(room)) text = repairInformatics(text, heldBySlide(room));
   // «Σχεδίασε τρία βέλη»: one step for each, see oneByOne. Not another guess at one of them.
   if (!pointed.lab && severalOf(text)) return { action: null, text };
   const first = instantAction(text, room, pointed);

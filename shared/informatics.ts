@@ -9,12 +9,23 @@ const plain = (s: string | undefined): string => (s ?? '').normalize('NFD').repl
 export const isInformatics = (room: Pick<RoomState, 'subject'> & Partial<Pick<RoomState, 'title' | 'lesson'>>): boolean =>
   SUBJECT.test(plain(room.subject)) || room.lesson?.subjectId === 'C-2079' || TITLE.test(plain(room.title));
 
+/** A number, as digits or as the word for it. */
+const NUM = '(?:-?\\d+|ενα|δυο|τρια|τεσσερα|πεντε|εξι|επτα|εφτα|οκτω|οχτω|εννεα|εννια|δεκα\\p{L}*|ενδεκα|εντεκα|δωδεκα|εικοσι|τριαντα|σαραντα|πενηντα)';
+/** Inside the values of a drawing: «στοίβα με τρία, …». */
+const VALUES = '(?:^|\\s)(?:στοιβα|ουρα|πινακα|λιστα)(?:\\s[^.]*)?\\s(?:με|στοιχεια|αριθμουσ|τιμεσ)\\s(?:[^.]*\\s)?';
+
 /** How recognisers write the words of this lesson, and what was said. Only what would mean nothing here otherwise. */
 const HEARD: Array<[RegExp, string]> = [
   [/(?<=(?:^|\s)πινακα )(?:οταν|οτα|αν|εαν|ατ)(?= (?:με|που εχει|απο) )/g, 'Α'],
   ...([['αλφα', 'Α'], ['βητα', 'Β'], ['γαμμ?α', 'Γ'], ['δελτα', 'Δ'], ['εψιλον', 'Ε']] as const).map(([name, letter]): [RegExp, string] => [new RegExp(`(?<=^|[\\s,])${name}(?=[\\s,.;]|$)`, 'g'), letter]),
   [/(?<=^|\s)(?:στιβα|στυβα|στηβα|στοιβασ?μα|στοιβαν|στοιχα|στοιβα σ)(?=[\s.,;!]|$)/g, 'στοίβα'],
   [/(?<=^|\s)(?:στιβασ|στυβασ|στηβασ|στοιχασ)(?=[\s.,;!]|$)/g, 'στοίβας'],
+  // No word at all: «μια άδεια στήτα».
+  [/(?<=^|\s)(?:στητα|στιτα|στητη|στυτα|στοιτα|στιφα|στηφα)(?=[\s.,;!]|$)/g, 'στοίβα'],
+  [/(?<=^|\s)(?:αρια|αδια|αδιε|αδειασ|αντια)(?= (?:στοιβα|ουρα)(?:[\s.,;!]|$))/g, 'άδεια'],
+  // «Με τρία, επτά, εννέα» comes out as «με τρία τα εννέα» and «με 3 τα νέα».
+  [new RegExp(`(?<=${VALUES}${NUM},?\\s)(?:τα|πτα|απτα|εφτασ)(?=,?\\s(?:${NUM}|νεα)(?:[\\s.,;!]|$))`, 'gu'), 'επτά'],
+  [new RegExp(`(?<=${VALUES}${NUM},?\\s)νεα(?=\\s*(?:[.,;!]|$))`, 'gu'), 'εννέα'],
   [/(?<=(?:σε|στη|στην|τη|τησ|με) )γλωσσα(?:σ)?,? (?:c|σι|see)(?![\p{L}+#])(?! \+)/gu, 'ΓΛΩΣΣΑ'],
   [/(?<=^|\s)(?:συριακη|σιριακη|σηριακη|σεριακη|σερια κη|συρια και|σειριακι|σιρικη|κυριακη)(?= (?:ενα|ανα|να|αναζ))/g, 'σειριακή'],
   [/(?<=^|\s)(?:διαδικη|δυαδικι|δυαδικοι|δυο δικη|δυο αδικη|διαδικι)(?= (?:ενα|ανα|να|αναζ))/g, 'δυαδική'],
@@ -40,10 +51,27 @@ const ON_A_STACK: Array<[RegExp, string]> = [
   [/^(?:κανε |βαλε )?(?:μια |αλλη μια |την )?(?:αποσβεση|απωθησει|αποθηση|αποδοση|αποθησει|αποθεση|απ ωθηση|απο ωθηση|απωση|απωθησησ|απωθησε|αποθησε|υποθεση|απωθεισαι|αποστηθιση)(?=[.!;]*$)/g, 'κάνε απώθηση'],
 ];
 
-/** The words of informatics put right, everything else left as it was heard. `stack`: there is a stack on the slide. */
-export const repairInformatics = (text: string, stack = false): string => putRight(putRight(text, HEARD), stack ? ON_A_STACK : []);
+/** With a stack or a queue drawn: what goes in and what comes out. */
+const ON_A_PILE: Array<[RegExp, string]> = [
+  [/^(βαλε|ριξε|προσθεσε) (?:μεσ|μεσα σ|μεσα) (?:το|τ|τα|στο) ?τ?(?:οκτ[οω]|οχτ[οω])(?=[.!;]*$)/g, 'βάλε μέσα το 8'],
+];
+/** «Βγάλε ένα αυτοκόλλητο», when there is none on the slide to take away. */
+const NO_STICKY: Array<[RegExp, string]> = [[/(?<=^(?:βγαλε|αφαιρεσε) (?:ακομα |αλλο )?(?:ενα|το) )αυτοκολλητο(?=[.!;]*$)/g, 'στοιχείο']];
+/** «Βάλε μια άλλη στήλη», when there is no table to get one. */
+const NO_TABLE: Array<[RegExp, string]> = [[/(?<=^(?:βαλε|φτιαξε|σχεδιασε|κανε|ζωγραφισε|δειξε) (?:μου |μασ )?(?:μια |μιαν )?)(?:αλλη|αδεια|αρια|αδια) (?:στηλη|στοιβα|στυλη)(?=[.!;]*$)/g, 'άδεια στοίβα']];
 
-/** Is there a stack on the open slide? */
-export function stackOnSlide(room: Pick<RoomState, 'pages' | 'currentPageId'>): boolean {
-  return (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).some((el) => el.kind === 'diagram' && el.spec.type === 'table' && el.spec.title === 'Στοίβα');
+/** What the open slide holds: some mishearings can only mean one thing there. */
+export interface Holds { stack?: boolean; pile?: boolean; sticky?: boolean; table?: boolean }
+
+/** The words of informatics put right, everything else left as it was heard. Without `on` nothing is known of the slide. */
+export function repairInformatics(text: string, on?: Holds): string {
+  const words = putRight(text, HEARD);
+  if (!on) return words;
+  return putRight(words, [...(on.stack ? ON_A_STACK : []), ...(on.pile ? ON_A_PILE : []), ...(on.pile && !on.sticky ? NO_STICKY : []), ...(on.table || on.pile ? [] : NO_TABLE)]);
+}
+
+export function heldBySlide(room: Pick<RoomState, 'pages' | 'currentPageId'>): Holds {
+  const all = room.pages.find((p) => p.id === room.currentPageId)?.elements ?? [];
+  const titles = all.flatMap((el) => (el.kind === 'diagram' && el.spec.type === 'table' ? [el.spec.title ?? ''] : []));
+  return { stack: titles.includes('Στοίβα'), pile: titles.some((t) => t === 'Στοίβα' || t === 'Ουρά'), sticky: all.some((el) => el.kind === 'text' && Boolean(el.boxColor)), table: titles.some((t) => t !== 'Στοίβα' && t !== 'Ουρά') };
 }
