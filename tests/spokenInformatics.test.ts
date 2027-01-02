@@ -268,7 +268,18 @@ test('a value she left out is put back, and letters nobody could make out are as
 test('«στήσε έναν πίνακα 3 επί 4» draws the array', () => {
   assert.equal((lesson().say('Λούμινα, στήσε έναν δισδιάστατο πίνακα 3 επί 4.')?.diagram?.spec as { title?: string } | undefined)?.title, 'Πίνακας Α[3, 4]');
   assert.equal(repairInformatics('διάβασε δίπλα από ό,τι τη χρησιμοποιούμε'), 'γράψε δίπλα πότε τη χρησιμοποιούμε');
-  for (const same of ['διάβασε το πρόγραμμα', 'στήσε το πείραμα', 'πάρε από ό,τι χρησιμοποιούμε']) assert.equal(repairInformatics(same), same);
+  assert.equal(repairInformatics('πάψε δίπλα από ότε τη χρησιμοποιούμε'), 'γράψε δίπλα πότε τη χρησιμοποιούμε');
+  for (const same of ['πάψε', 'γράψε δίπλα πού τη χρησιμοποιούμε', 'διάβασε το πρόγραμμα', 'στήσε το πείραμα', 'πάρε από ό,τι χρησιμοποιούμε']) assert.equal(repairInformatics(same), same);
+});
+
+test('«βάλε το 20 στην ουρά» on a slide without one says so, and changes nothing', () => {
+  const { room, say } = lesson(), page = room.pages.find((p) => p.id === room.currentPageId)!;
+  page.elements = [];
+  assert.match(say('Λούμινα, βάλε το 20 στην ουρά.')?.reply ?? '', /^Δεν υπάρχει ουρά σε αυτή τη διαφάνεια/);
+  assert.match(say('Λούμινα, βγάλε το πρώτο από τη στοίβα.')?.reply ?? '', /^Δεν υπάρχει στοίβα/);
+  // Drawn by hand, or spoken of by something on the slide: that may be what is meant.
+  page.elements = [{ id: 's1', kind: 'stroke', points: [], color: '#000', width: 3 } as never];
+  assert.doesNotMatch(say('Λούμινα, βάλε το 20 στην ουρά.')?.reply ?? '', /Δεν υπάρχει/);
 });
 
 test('«γράψε δίπλα πότε …» is a text beside the program, never written into it', () => {

@@ -43,6 +43,8 @@ export class SpeechGate {
   /** Has the teacher said anything since her last turn ended? */
   private wordsThisTurn = false;
   private open = false;
+  /** Nothing more of this reply is for the class. */
+  private muted = false;
   private talking = false;
   private held: Reply[] = [];
   private heldAt = 0;
@@ -90,6 +92,7 @@ export class SpeechGate {
 
   /** Something Lumina says: passed on, or kept until it is clear that it should be heard. */
   reply(r: Reply): void {
+    if (this.muted) return;
     if (!this.talking) {
       this.talking = true;
       this.overHer = '';
@@ -128,7 +131,14 @@ export class SpeechGate {
     if (asksTeacher) this.waitingFrom = this.askedAt = this.now();
   }
 
+  /** She is reading out something that is not for the class: the rest of this reply is dropped. */
+  mute(): void {
+    this.dropHeld();
+    this.muted = true;
+  }
+
   interrupted(): void {
+    this.muted = false;
     this.dropHeld();
     this.said = '';
     if (!this.talking) return;
@@ -140,6 +150,7 @@ export class SpeechGate {
   }
 
   turnDone(): void {
+    this.muted = false;
     if (this.said) {
       this.reportFrom = 0;
       this.waitingFrom = /[;?\u037e]\s*$/.test(this.said) ? this.now() : 0;

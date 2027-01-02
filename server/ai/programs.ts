@@ -317,6 +317,13 @@ function pileOf(stack: boolean, values: string[], room: RoomState): VoiceAction 
 const INTO = /^(?:κανε |βαλε |προσθεσε )?(?:μια |την )?(?:(ωθηση|ωθησε|push)|(εισαγωγη)) (?:(?:του|το|τον|τησ|στο|με το) )?(?:(?:αριθμου?|στοιχειου?|τιμησ?|τιμη) )?(-?\d+(?:\.\d+)?|[a-zα-ω])(?: στην? (?:στοιβα|ουρα))?$/;
 const PUT_IN = /^(?:βαλε|προσθεσε|ριξε|σπρωξε)(?: και)? (?:το |τον |ενα )?(?:αριθμο |στοιχειο )?(-?\d+(?:\.\d+)?|[a-zα-ω]) στην? (?:κορυφη τησ )?(στοιβα|ουρα)$/;
 const OUT_OF = /^(?:κανε |βγαλε )?(?:μια |την |αλλη μια )?(?:(απωθηση|απωθησε|pop)|(εξαγωγη))(?: (?:ενοσ|του) στοιχειου| στοιχειου)?(?: (?:απο|στην?)(?: την?)? (?:στοιβα|ουρα))?$|^βγαλε (?:ενα |το |αλλο ενα )?(?:πρωτο |επομενο |πανω )?(?:στοιχειο )?(?:απο|εξω απο) την? (στοιβα|ουρα)$/;
+/** «Βάλε το 20 στην ουρά» on a slide without one. Something drawn by hand, or a drawing that speaks of it, may be what is meant. */
+function noPile(title: 'Ουρά' | 'Στοίβα', room: RoomState): VoiceAction | undefined {
+  const here = room.pages.find((p) => p.id === room.currentPageId)?.elements ?? [], stem = title === 'Ουρά' ? 'ουρα' : 'στοιβα';
+  if (!isInformatics(room) || room.language === 'en' || here.some((el) => el.kind === 'stroke' || el.kind === 'image' || el.kind === 'shape' || foldGreek(JSON.stringify(el.kind === 'diagram' ? el.spec : el)).includes(stem))) return undefined;
+  return { kind: 'answer', reply: `Δεν υπάρχει ${title === 'Ουρά' ? 'ουρά' : 'στοίβα'} σε αυτή τη διαφάνεια. Πείτε πρώτα «σχεδίασε μια ${title === 'Ουρά' ? 'ουρά' : 'στοίβα'} με 5, 10, 15».` };
+}
+
 /** «Κάνε ώθηση το 9», «κάνε απώθηση», «βγάλε ένα στοιχείο από την ουρά»: on the one drawn on the slide. */
 function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | undefined {
   // «Βγάλε το πρώτο», «βάλε το 4»: with a stack or a queue as the last thing drawn, it is about that.
@@ -341,7 +348,7 @@ function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | 
   const queue = into?.[2] || put?.[2] === 'ουρα' || out?.[2] || out?.[3] === 'ουρα' || /ουρα$/.test(t), title = queue ? 'Ουρά' : 'Στοίβα';
   const all = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((el): el is DiagramElement => el.kind === 'diagram' && el.spec.type === 'table' && el.spec.title === title);
   const here = all.find((el) => el.id === pointed.touchedId) ?? all[all.length - 1];
-  if (!here || here.spec.type !== 'table') return undefined;
+  if (!here || here.spec.type !== 'table') return put || /(?:στην?|απο την?) (?:στοιβα|ουρα)$/.test(t) ? noPile(title, room) : undefined;
   const cells = (queue ? here.spec.rows[0] ?? [] : here.spec.rows.map((r) => r[1] ?? '').reverse()).filter((v) => v && v !== NOTHING);
   const value = (into?.[3] ?? put?.[1])?.toLocaleUpperCase('el');
   if (value && cells.length >= 8) return { kind: 'answer', reply: queue ? 'Υπερχείλιση: η ουρά είναι γεμάτη.' : 'Υπερχείλιση: η στοίβα είναι γεμάτη.' };

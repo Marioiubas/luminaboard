@@ -570,6 +570,74 @@ test('informatics: a command heard well and left undone is carried out by the ap
   }
 });
 
+test('informatics: a call that came to nothing and is never made again leaves its sentence to the app', async () => {
+  const asked: string[] = [];
+  const g = await fakeGemini(), h = informaticsHost(asked, { undone: (heard) => (/Λούμινα, κύκλωσε το 12/.test(heard) ? 'κύκλωσε το 12' : null) });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 300, slowToolWaitMs: 300 });
+  const hear = (text: string) => g.say({ serverContent: { inputTranscription: { text } } });
+  const talk = (text: string) => { g.say({ serverContent: { outputTranscription: { text } } }); g.say({ serverContent: { turnComplete: true } }); };
+  const call = (id: string, name: string, args: object) => g.say({ toolCall: { functionCalls: [{ id, name, args }] } });
+  const told = async (id: string) => { await g.until((m) => JSON.stringify(m).includes(`"${id}"`), 6000); return responses(g.got).find((r) => r.id === id)!; };
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    hear('Λούμινα, κύκλωσε το 12.');
+    call('n1', 'as said', { words: 'κύκλωσε' });
+    assert.equal((await told('n1')).response.status, 'failed');
+    talk('Ξαναδοκιμάζω, δεν το πήρε σωστά.');
+    s.toolResult((await h.until('rt:tool_call', 4000)).callId, { status: 'done', summary: 'ok' });
+    // She does come back to it after all: it is there already.
+    call('n2', 'as_said', { words: 'κύκλωσε το 12' });
+    assert.match((await told('n2')).response.summary, /already did everything/);
+    await pause(1200);
+    assert.deepEqual(asked, ['κύκλωσε το 12']);
+    talk('');
+    // The teacher's words were to be passed on, and the call is empty or garbled: what was heard is used.
+    for (const [id, args] of [['n3', {}], ['n4', { words: 'γράψε<ctrl94>thought' }]] as const) {
+      await pause(2600);
+      const from = h.sent.length;
+      hear(`Λούμινα, γράψε μια πρόταση ${id}.`);
+      call(id, 'as_said', args);
+      s.toolResult((await h.until('rt:tool_call', 4000, from)).callId, { status: 'done', summary: 'ok' });
+      assert.equal((await told(id)).response.status, 'done');
+      talk('Έγινε.');
+    }
+    assert.deepEqual(asked.slice(1), ['γράψε μια πρόταση n3', 'γράψε μια πρόταση n4']);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('a call she reads out instead of making it is not said to the class', async () => {
+  const g = await fakeGemini(), h = informaticsHost([]);
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
+  const said = () => h.sent.filter((m) => m.type === 'rt:transcript' && (m as { who?: string }).who === 'lumina').map((m) => (m as { text: string }).text).join('');
+  const words = (text: string) => g.say({ serverContent: { outputTranscription: { text } } });
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, βγάλε ένα στοιχείο.' } } });
+    words('Έγινε. ασα');
+    words('ΐδ{words: ');
+    words('"Βγάλε ένα');
+    await h.until('rt:interrupted');
+    g.say({ serverContent: { turnComplete: true } });
+    g.say({ serverContent: { inputTranscription: { text: 'Λούμινα, τι είναι η στοίβα;' } } });
+    words('Μια δομή δεδομένων.');
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(said(), 'Έγινε. ασαΜια δομή δεδομένων.');
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('an answer in words is said and changes nothing on the board', async () => {
   const g = await fakeGemini(), h = informaticsHost([], { asSaid: async () => [{ kind: 'answer', reply: 'Υποχείλιση: η στοίβα είναι άδεια.' } as VoiceAction] });
   const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });

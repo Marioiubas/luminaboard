@@ -6,9 +6,10 @@ import { VOICE_TOOLS, sanitizeVoiceStep, type VoiceTool } from '../../shared/voi
 import { VOICE_LOOKUPS } from '../../shared/voiceLookups';
 import type { RealtimeToolResult, RealtimeServerMessage } from '../../shared/realtime';
 import { REALTIME_INFORMATICS, REALTIME_PROMPT } from '../prompts/liveLesson';
-import { SpeechGate } from './speechGate';
+import { SpeechGate, spokenToLumina } from './speechGate';
 import { DoneSaid, sameCommand, type DoneCommand } from './doneSaid';
 import { wordsDecide } from './spokenWords';
+import { withoutName } from '../../shared/wakePhrase';
 
 /**
  * Phase 18: Lumina as one continuous voice session (Gemini Live). The teacher's microphone audio
@@ -255,9 +256,15 @@ interface CallRecord {
   abort: AbortController;
   /** The model's turn it was made in. */
   turn: number;
+  /** The teacher's sentence it is about. */
+  sentence: number;
+  /** Nothing came of it: what was said is still to be done. */
+  failed?: boolean;
 }
 
 /** Control marks and headings of the model's own reasoning. */
+/** A call she read out instead of making it («ασαΐδ{words: …»). */
+const LEAKED_SPEECH = /as_said|ασα[ιϊΐ]δ|[{(]\s*["']?words\b|\bwords\s*[:=]|default_api|tool_code|<ctrl/i;
 const LEAKED_NOTES = /<ctrl\d+>|<\/?(?:thought|think|tool_call)>|developer instructions|system instruction/i;
 
 /**
@@ -327,7 +334,7 @@ export class RealtimeSession {
   /** The model's turns so far, and the words of the last few: a turn often ends right after its call, before the call is looked at. */
   private turn = 0;
   private turnWords: Array<{ turn: number; words: string; at: number }> = [];
-  private callFor = -1;
+  private spoken = '';
   private undoneTimer: NodeJS.Timeout | null = null;
   private byApp: { command: string; at: number; sentence: number } | null = null;
 
@@ -457,12 +464,20 @@ export class RealtimeSession {
         this.watchUndone(NO_ANSWER_MS);
       }
       const said = (content.outputTranscription as { text?: string } | undefined)?.text;
-      if (said) this.gate.reply({ kind: 'words', text: said });
+      if (said) {
+        this.spoken = (this.spoken + said).slice(-400);
+        if (LEAKED_SPEECH.test(this.spoken)) {
+          this.spoken = '';
+          this.gate.mute();
+          this.host.send({ type: 'rt:interrupted' });
+        } else this.gate.reply({ kind: 'words', text: said });
+      }
       if (content.interrupted) {
         this.gate.interrupted();
         this.host.send({ type: 'rt:interrupted' });
       }
       if (content.turnComplete) {
+        this.spoken = '';
         const over = this.gate.saidNow();
         this.said.turnDone(over?.words ?? '');
         if (over) this.turnWords = [...this.turnWords.slice(-4), { turn: this.turn, words: over.words, at: Date.now() - over.quietFor }];
@@ -477,8 +492,6 @@ export class RealtimeSession {
     }
     const call = msg.toolCall as { functionCalls?: FunctionCall[] } | undefined;
     if (call?.functionCalls?.length) {
-      // A call can come before the words it belongs to.
-      this.callFor = Math.max(this.callFor, this.gate.saidNow() ? this.sentence : this.sentence + 1);
       for (const fc of call.functionCalls) this.dispatch(fc);
     }
     const cancel = msg.toolCallCancellation as { ids?: string[] } | undefined;
@@ -503,14 +516,21 @@ export class RealtimeSession {
     const { sentence } = this;
     this.undoneTimer = setTimeout(() => {
       this.undoneTimer = null;
-      if (this.state !== 'live' || this.sentence !== sentence || this.callFor >= sentence) return;
+      if (this.state !== 'live' || this.sentence !== sentence || this.byApp?.sentence === sentence) return;
+      if ([...this.calls.values()].some((c) => c.sentence >= sentence && !c.failed)) return;
       const command = this.host.undone!(this.lastWords);
       if (!command || this.said.has(command) || this.saidAgain(command)) return;
-      this.callFor = sentence;
       this.byApp = { command, at: Date.now(), sentence };
       this.host.log?.('[realtime] a command left undone was carried out by its words');
       this.dispatch({ id: `${BY_APP}${++this.seq}`, name: 'as_said', args: { words: command } });
     }, afterMs);
+  }
+
+  /** This call came to nothing, and she may never make it again («ξαναδοκιμάζω»): its sentence is watched as if no call had been made. */
+  private cameToNothing(record: CallRecord, why: string): void {
+    record.failed = true;
+    this.host.log?.(`[realtime] ${record.name} came to nothing: ${why}`);
+    this.watchUndone(UNDONE_MS);
   }
 
   /** The teacher repeats, as she asked, what the app has done in the meantime. */
@@ -524,7 +544,9 @@ export class RealtimeSession {
     const words = fc.args?.words;
     // What the app does at once keeps its place in the queue; what needs an AI call lands on its own.
     const lane = fc.name === 'as_said' ? (typeof words === 'string' && this.host.quick?.(words) ? 'interactive' : 'background') : laneFor(fc.name);
-    const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController(), turn: this.turn };
+    const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController(), turn: this.turn,
+      // A call can come before the words it belongs to.
+      sentence: fc.id.startsWith(BY_APP) || this.gate.saidNow() ? this.sentence : this.sentence + 1 };
     this.counts.toolCalls++;
     if (this.heardAt) this.trace.add('speech_to_tool_call', Date.now() - this.heardAt);
     this.calls.set(fc.id, record);
@@ -612,7 +634,9 @@ export class RealtimeSession {
     // The model's own notes sometimes leak into the words («Παρακαλώ<ctrl94>thought …»): a message
     // like that must never reach the board or the students.
     const args = JSON.stringify(fc.args || {});
-    if (LEAKED_NOTES.test(args)) {
+    const garbled = LEAKED_NOTES.test(args), teachersWords = fc.name === 'as_said' && Boolean(this.host.asSaid);
+    if (garbled && !teachersWords) {
+      this.cameToNothing(record, 'garbled');
       this.respond(fc, { status: 'failed', summary: 'The words of this call were garbled, so nothing was done. Call it again with only the words meant for the class.', error: 'garbled' });
       return;
     }
@@ -625,7 +649,7 @@ export class RealtimeSession {
       this.askedThisTurn.add(key);
     }
     this.gate.acted();
-    const words = fc.name === 'as_said' && typeof fc.args?.words === 'string' ? fc.args.words.trim().slice(0, 600) : '';
+    let words = teachersWords && !garbled && typeof fc.args?.words === 'string' ? fc.args.words.trim().slice(0, 600) : '';
     // What the teacher says can be written down seconds after the call it led to.
     const since = { sentence: this.saidIn(record.turn) ? this.sentence : this.sentence + 1, until: Date.now() + LATE_EXACT_MS };
     if (wordsDecide(fc.name)) await this.earlierMade();
@@ -637,10 +661,13 @@ export class RealtimeSession {
     }
     if (!this.isOpen || this.cancelled.has(fc.id)) return;
     const heard = this.saidIn(record.turn)?.words ?? '';
+    // It was to pass on what the teacher said, and came empty or garbled: what was heard, then.
+    if (teachersWords && !words && spokenToLumina(heard)) words = withoutName(heard).trim().slice(0, 600);
     const command = this.host.asSaid ? exact?.command ?? words : '';
     if (command) this.saidBy.set(fc.id, this.said.begin(command, exact?.own === false));
     const step = command ? null : sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
     if (step?.kind === 'none') {
+      this.cameToNothing(record, 'invalid');
       this.respond(fc, { status: 'failed', summary: step.reply || 'Not a board action.', error: 'invalid' });
       return;
     }
