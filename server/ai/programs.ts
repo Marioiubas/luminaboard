@@ -300,9 +300,9 @@ function pile(t: string, room: RoomState): VoiceAction | null {
   // «Γράψε στοίβα» is the word.
   if (!m || (!m[2] && !/^(?:σχεδιασ|ζωγραφ)| μια /.test(t))) return null;
   const rest = m[2] ?? '', size = /^(\d+) (?:θεσεισ|στοιχεια|αριθμουσ)$/.exec(rest), said = rest.replace(/^(?:στοιχεια|αριθμουσ|τιμεσ) /, '');
-  if (rest && !size && !/^(?:-?\d+(?:\.\d+)?|[a-zα-ω])(?:(?: και)? (?:-?\d+(?:\.\d+)?|[a-zα-ω]))+$/.test(said)) return null;
+  if (rest && !size && !/^(?:-?\d+(?:\.\d+)?|[a-zα-ω])(?:(?: και)? (?:-?\d+(?:\.\d+)?|[a-zα-ω]))*$/.test(said)) return null;
   const values = size || !rest ? ['5', '8', '3', '12', '7', '10', '4', '9'].slice(0, Number(size?.[1] ?? 4)) : said.replace(/ και /g, ' ').split(' ').map((v) => v.toLocaleUpperCase('el'));
-  if (values.length < 2 || values.length > 8 || (size && Number(size[1]) > 8)) return null;
+  if (values.length > 8 || (size && Number(size[1]) > 8)) return null;
   return pileOf(m[1] === 'στοιβα', values, room);
 }
 const NOTHING = '(άδεια)';
@@ -322,8 +322,10 @@ function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | 
   // «Βγάλε το πρώτο», «βάλε το 4»: with a stack or a queue as the last thing drawn, it is about that.
   const last = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((el) => el.kind === 'diagram' || el.kind === 'text').pop(), kind = last?.kind === 'diagram' && last.spec.type === 'table' && /^(?:Στοίβα|Ουρά)$/.test(last.spec.title ?? '') ? last.spec.title! : '';
   if (kind) {
-    if (kind === 'Ουρά' && /^(?:βγαλε|αφαιρεσε) το τελευταιο(?: στοιχειο)?$/.test(t)) return { kind: 'answer', reply: 'Από την ουρά βγαίνει πάντα το πρώτο στοιχείο, από το εμπρός άκρο.' };
-    const more = /^(?:βγαλε|αφαιρεσε) (?:(?:και )?(?:αλλο |ακομα )?ενα(?: ακομα| αλλο)?|το επομενο|(?:το )?πρωτο|το πανω|το τελευταιο)(?: στοιχειο)?$/.test(t) && !(kind === 'Στοίβα' && /πρωτο/.test(t)), letters = last?.kind === 'diagram' && last.spec.type === 'table' && last.spec.rows.every((r) => r.slice(kind === 'Ουρά' ? 0 : 1).every((v) => /^\p{L}?$/u.test(v.trim()))), add = new RegExp(`^(?:βαλε|προσθεσε|ριξε) (?:και |μεσα )*(?:το |ενα |τον |τον αριθμο |το στοιχειο )?(-?\\d+${letters ? '|[α-ωa-z]' : ''})(?: ακομα| μεσα)?$`).exec(t);
+    if (kind === 'Ουρά' && /^(?:βγαλε|αφαιρεσε|σβησε|διαγραψε) τον? τελευταιο(?: στοιχειο)?$/.test(t)) return { kind: 'answer', reply: 'Από την ουρά βγαίνει πάντα το πρώτο στοιχείο, από το εμπρός άκρο.' };
+    const more = /^(?:βγαλε|αφαιρεσε|σβησε|διαγραψε) (?:(?:και )?(?:αλλο |αλλον |ακομα )?εναν?(?: ακομα| αλλον?)?|τον? επομενο|(?:τον? )?πρωτο|το πανω(?: πανω)?|τον? τελευταιο)(?: στοιχειο)?$/.test(t) && !(kind === 'Στοίβα' && /πρωτο/.test(t)), letters = last?.kind === 'diagram' && last.spec.type === 'table' && last.spec.rows.every((r) => r.slice(kind === 'Ουρά' ? 0 : 1).every((v) => v === NOTHING || /^\p{L}?$/u.test(v.trim()))), add = new RegExp(`^(?:(?:βαλε|προσθεσε|ριξε) (?:και |μεσα )*|και )(?:το |ενα |τον |τον αριθμο |το στοιχειο )?(-?\\d+${letters ? '|[α-ωa-z]' : ''})(?: ακομα| μεσα)?$`).exec(t);
+    const empty = /^(?:αδειασε|καθαρισε) (?:τη |την )?(στοιβα|ουρα)$/.exec(t);
+    if (empty && last && foldGreek(kind) === empty[1]) { const step = pileOf(kind === 'Στοίβα', [NOTHING], room); return step ? { ...step, elementId: last.id } : undefined; }
     if (more) t = kind === 'Ουρά' ? 'εξαγωγη' : 'απωθηση';
     else if (add) t = `${kind === 'Ουρά' ? 'εισαγωγη' : 'ωθηση'} ${add[1]}`;
   }
@@ -340,6 +342,14 @@ function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | 
   const next = value ? [...cells, value] : queue ? cells.slice(1) : cells.slice(0, -1);
   const step = pileOf(!queue, next.length ? next : [NOTHING], room);
   return step ? { ...step, elementId: here.id } : undefined;
+}
+
+/** «Κάνε απώθηση» with the experiment of stacks and queues open: its own button. */
+function pressPile(t: string, lab: { buttons?: string[] }): VoiceAction | undefined {
+  const out = OUT_OF.exec(t);
+  if (!out) return undefined;
+  const name = out[2] || out[3] === 'ουρα' || /ουρα$/.test(t) ? 'εξαγωγη' : 'απωθηση', button = lab.buttons?.find((b) => foldGreek(b).startsWith(name));
+  return button ? { kind: 'run_experiment', act: 'press', option: button } : undefined;
 }
 
 /** «17 div 5», «πόσο κάνει 17 mod 5», with the division it comes from. */
@@ -423,6 +433,8 @@ export function programRule(heard: string, room: RoomState, pointed: Pointed = {
   if (sum) return sum;
   const counted = turnsOfFor(t);
   if (counted) return counted;
+  const pressed = pointed.lab ? pressPile(t, pointed.lab) : undefined;
+  if (pressed) return pressed;
   // The open ΓΛΩΣΣΑ workbench has a program of its own to run.
   const about = pointed.lab ? undefined : pileMoves(t, room, pointed) ?? cellRule(t, room, pointed) ?? pileHolds(t, room) ?? (isInformatics(room) ? arraySteps(t, room) : null) ?? aboutProgram(t, room, pointed, raw);
   if (about) return about;

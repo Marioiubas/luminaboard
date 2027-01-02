@@ -7,6 +7,7 @@ import { VOICE_LOOKUPS } from '../../shared/voiceLookups';
 import type { RealtimeToolResult, RealtimeServerMessage } from '../../shared/realtime';
 import { REALTIME_INFORMATICS, REALTIME_PROMPT } from '../prompts/liveLesson';
 import { SpeechGate } from './speechGate';
+import { DoneSaid, type DoneCommand } from './doneSaid';
 import { wordsDecide } from './spokenWords';
 
 /**
@@ -80,6 +81,12 @@ export const IDLE_CLOSE_MS = 100_000;
 const LATE_NAME_MS = 1500;
 /** The teacher's words may be written down after the call: how long they are waited for, and the pause that means they are complete. */
 const LATE_WORDS_MS = 1200;
+/** A command that takes longer than this to prepare shows as being worked on. */
+const SHOW_WORKING_MS = 700;
+/** «Κάνε το διάγραμμα ροής» waits this long for the program that is still being written. */
+const EARLIER_MS = 12_000;
+/** A pause this long between the teacher's words starts a new sentence. */
+const NEW_SENTENCE_MS = 2500;
 const WORDS_COMPLETE_MS = 350;
 /** Fallback: board updates are checked this often (changes in the room also push one, see roomChanged). */
 export const CONTEXT_EVERY_MS = 8_000;
@@ -292,10 +299,12 @@ export class RealtimeSession {
   );
   /** Slow jobs asked for in this turn: the model sometimes sends the same call twice. */
   private askedThisTurn = new Set<string>();
-  /** The whole sentence of this turn was carried out by its own words: what else the model made of it is not done as well. */
-  private sentenceDone = false;
-  /** A command she passed on in words was carried out in this turn. */
-  private partDone = false;
+  /** The teacher's words that were already carried out, each once. */
+  private said = new DoneSaid();
+  private saidBy = new Map<string, DoneCommand>();
+  /** How many sentences were heard, and the commands in words still being prepared, with the sentence of each. */
+  private sentence = 0;
+  private making = new Map<string, { sentence: number; done: Promise<unknown> }>();
 
   constructor(
     private host: RealtimeHost,
@@ -412,6 +421,11 @@ export class RealtimeSession {
         this.heardAt = Date.now();
         this.replyStarted = false;
         this.host.send({ type: 'rt:transcript', who: 'teacher', text: heard });
+        const before = this.gate.saidNow();
+        if (heard.trim() && (!before || before.quietFor > NEW_SENTENCE_MS)) {
+          this.said.newWords();
+          this.sentence++;
+        }
         this.gate.heard(heard);
       }
       const said = (content.outputTranscription as { text?: string } | undefined)?.text;
@@ -421,9 +435,9 @@ export class RealtimeSession {
         this.host.send({ type: 'rt:interrupted' });
       }
       if (content.turnComplete) {
+        this.said.turnDone(this.gate.saidNow()?.words ?? '');
         this.gate.turnDone();
         this.askedThisTurn.clear();
-        this.sentenceDone = this.partDone = false;
         this.host.send({ type: 'rt:turn_done' });
         // A new turn starts fresh: an unfinished step only blocks the calls made with it.
         this.blockedBy = null;
@@ -464,7 +478,13 @@ export class RealtimeSession {
     }
     if (lane === 'background') {
       this.background.add(record.callId);
-      void run().finally(() => this.background.delete(record.callId));
+      const done = run();
+      // The words of this call can still be on their way: then it belongs to the sentence that is coming.
+      if (fc.name === 'as_said') this.making.set(fc.id, { sentence: this.sentence + (this.gate.saidNow() ? 0 : 1), done });
+      void done.finally(() => {
+        this.background.delete(record.callId);
+        this.making.delete(fc.id);
+      });
       return;
     }
     void run();
@@ -491,10 +511,15 @@ export class RealtimeSession {
 
   /** `quiet`: nothing was asked of her, so there is nothing to tell the class. */
   private respond(fc: FunctionCall, result: RealtimeToolResult, quiet = false): void {
+    const entry = this.saidBy.get(fc.id);
+    if (entry) {
+      this.saidBy.delete(fc.id);
+      this.said.end(entry, !this.cancelled.has(fc.id) && /^(?:done|running|needs_confirmation)$/.test(result.status));
+    }
     if (this.cancelled.has(fc.id)) return;
     const response: Record<string, unknown> = { id: fc.id, name: fc.name, response: { ...result } };
     // A slow tool's answer arrives after Lumina moved on: she says it when she is free.
-    if (SLOW_TOOL_KINDS.has(fc.name) || fc.name === 'as_said') response.scheduling = 'WHEN_IDLE';
+    if (SLOW_TOOL_KINDS.has(fc.name) || fc.name === 'as_said') response.scheduling = quiet && fc.name === 'as_said' ? 'SILENT' : 'WHEN_IDLE';
     // After a failure the same request is a new try, not a repeat.
     if (result.status === 'failed' || result.status === 'cancelled') this.askedThisTurn.delete(`${fc.name} ${JSON.stringify(fc.args || {})}`);
     // A look-up only reads: whether its answer is said aloud depends on who was asked.
@@ -541,39 +566,45 @@ export class RealtimeSession {
     }
     this.gate.acted();
     const words = fc.name === 'as_said' && typeof fc.args?.words === 'string' ? fc.args.words.trim().slice(0, 600) : '';
+    if (wordsDecide(fc.name)) await this.earlierMade();
     const exact = wordsDecide(fc.name) ? await this.exactWords(words) : undefined;
     if (!this.isOpen || this.cancelled.has(fc.id)) return;
-    // What was heard is one command as a whole, and her own reading of it has been carried out: that was it.
-    const again = exact && (exact.own ? this.askedThisTurn.has(`exact ${exact.command}`) : this.partDone);
-    if (again || (this.sentenceDone && !exact?.own && wordsDecide(fc.name))) {
-      this.respond(fc, { status: 'done', summary: 'The step before already did everything this sentence asked for. Do not call it again.' });
+    if (wordsDecide(fc.name) && (await this.repeats(exact, words))) {
+      this.respond(fc, { status: 'done', summary: 'The step before already did everything this sentence asked for. Do not call it again, and say nothing more about it.' }, true);
       return;
     }
-    if (exact) {
-      this.askedThisTurn.add(`exact ${exact.command}`);
-      // Words of its own are one part of the sentence; what was heard is all of it.
-      if (exact.own) this.partDone = true;
-      else this.sentenceDone = true;
-    }
+    if (!this.isOpen || this.cancelled.has(fc.id)) return;
     const heard = this.gate.saidNow()?.words ?? '';
     const command = this.host.asSaid ? exact?.command ?? words : '';
+    if (command) this.saidBy.set(fc.id, this.said.begin(command, exact?.own === false));
     const step = command ? null : sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
     if (step?.kind === 'none') {
       this.respond(fc, { status: 'failed', summary: step.reply || 'Not a board action.', error: 'invalid' });
       return;
     }
     let steps: VoiceAction[];
+    let shown = false;
+    const show = setTimeout(() => {
+      if (!command || !this.isOpen || this.cancelled.has(fc.id)) return;
+      shown = true;
+      this.host.send({ type: 'rt:working', callId: record.callId, command });
+    }, SHOW_WORKING_MS);
+    const nothing = () => shown && this.host.send({ type: 'rt:working', callId: record.callId, command, over: true });
     try {
       steps = step ? await this.host.finishStep(step, record.abort.signal, heard) : await this.host.asSaid!(command, heard, record.abort.signal);
     } catch (err) {
       if (record.abort.signal.aborted) return;
+      nothing();
       this.respond(fc, { status: 'failed', summary: 'Could not prepare that.', error: err instanceof Error ? err.message : 'error' });
       if (!background) this.blockedBy = fc.name;
       return;
+    } finally {
+      clearTimeout(show);
     }
     // Cancelled while it was being prepared: nothing reaches the board.
     if (record.abort.signal.aborted || this.cancelled.has(fc.id) || !this.isOpen) return;
     const failedStep = steps.find((s) => s.kind === 'none');
+    if (!steps.length || steps.every((s) => s.kind === 'none' || s.kind === 'answer')) nothing();
     if (!steps.length || (failedStep && steps.every((s) => s.kind === 'none'))) {
       this.respond(fc, { status: 'failed', summary: failedStep?.reply || 'Could not do that.' });
       if (!background) this.blockedBy = fc.name;
@@ -610,17 +641,41 @@ export class RealtimeSession {
     await this.sendContext(false).catch(() => undefined);
   }
 
+  /** What an earlier sentence asked for is still being made: this one may be about it («κάνε το διάγραμμα ροής του»). */
+  private async earlierMade(): Promise<void> {
+    if (!this.making.size) return;
+    for (let waited = 0; !this.gate.saidNow() && waited < LATE_WORDS_MS; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    const before = [...this.making.values()].filter((m) => m.sentence < this.sentence).map((m) => m.done);
+    if (!before.length) return;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([Promise.all(before), new Promise((r) => (timer = setTimeout(r, EARLIER_MS)))]);
+    clearTimeout(timer);
+  }
+
+  /** Is this call what the teacher's last words have already led to? */
+  private async repeats(exact: { command: string; own: boolean } | undefined, words: string): Promise<boolean> {
+    // Nothing new was heard yet: new words may be a moment behind the call.
+    for (let waited = 0; this.said.any && !this.gate.saidNow() && waited < LATE_WORDS_MS; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    if (exact?.own) return this.said.has(exact.command);
+    // What was heard is one command as a whole, and her own reading of it has been carried out: that was it.
+    if (exact) return this.said.any;
+    return (words !== '' && this.said.has(words)) || this.said.whole(this.gate.saidNow()?.words ?? '');
+  }
+
   /** What the teacher's words do exactly, once they are all written down; else the words the model passed on. */
   private async exactWords(words: string): Promise<{ command: string; own: boolean } | undefined> {
     const exactly = this.host.informatics?.() && this.host.exactly;
     if (!exactly) return undefined;
     const known = words ? exactly(words) : null;
     if (known) return { command: known, own: true };
+    // The teacher may already be saying the next thing: that is not what this call is about.
+    const mine = this.gate.saidNow() ? this.sentence : null;
     for (let waited = 0; waited < LATE_WORDS_MS; waited += 50) {
       const said = this.gate.saidNow();
       if (said && said.quietFor >= WORDS_COMPLETE_MS) break;
       await new Promise((r) => setTimeout(r, 50));
     }
+    if (mine !== null && mine !== this.sentence) return undefined;
     const said = this.gate.saidNow();
     const command = said ? exactly(said.words) : null;
     return command ? { command, own: false } : undefined;

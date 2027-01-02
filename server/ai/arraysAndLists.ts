@@ -153,6 +153,11 @@ export function cellRule(t: string, room: RoomState, pointed: Pointed): VoiceAct
     const plain = { ...el.spec, mark: undefined, tint: undefined } as unknown as DiagramElement['spec'];
     return redrawn(el, plain, lang, nodes ? 'draw_diagram' : 'organise', nodes ? t : undefined);
   }
+  // «Βγάλε το πρώτο», «σβήσε τον τελευταίο κόμβο»: of the list that was drawn last, not the whole drawing.
+  const gone = nodes?.kind === 'list' && elementsHere(room).filter((e) => e.kind === 'diagram' || e.kind === 'text').pop()?.id === el.id ? /^(?:βγαλε|σβησε|διαγραψε|αφαιρεσε) τον? (\p{L}+ο)(?: στοιχειο| κομβο)?$/u.exec(t) : null;
+  const which = gone ? (gone[1] === 'τελευταιο' ? nodes!.data.length - 1 : ORDER.findIndex((o) => gone[1] === `${o}ο`)) : -1;
+  if (nodes && which >= 0 && which < nodes.data.length && nodes.data.length > 1)
+    return redrawn(el, { ...nodes, data: nodes.data.filter((_, i) => i !== which), mark: nodes.mark?.filter((v) => v !== nodes.data[which]) }, lang, 'draw_diagram', t);
   const mark = MARK.exec(t);
   if (mark && !(/^καν/.test(mark[1]) && !HUES.some(([h]) => mark[2].split(' ').some((w) => h.test(w))))) {
     let what = mark[2].replace(/ (?:μεσα )?(?:στον|στη|στην|του|τησ|στο)(?: (?:πινακα|στοιβασ?|ουρασ?|λιστασ?|δεν[δτ]ρου?))(?: [α-ω])?$/, '').replace(/ χρωμα$/, ''), color = '';

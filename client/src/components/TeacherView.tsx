@@ -1394,6 +1394,11 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
     };
     return { status: map[status], summary: title.slice(0, 300) };
   };
+  /** The card of a command that is being prepared or carried out, once. */
+  const showWorking = (id: string, heard: string) => {
+    setVoiceToasts((prev) => (prev.some((t) => t.id === id) ? prev : [...recentToasts(prev), { id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]));
+    setVoiceLog((prev) => (prev.some((t) => t.id === id) ? prev : [...prev.slice(-11), { id, heard, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]));
+  };
   const runRealtimeToolCall = async (m: Extract<RealtimeServerMessage, { type: 'rt:tool_call' }>, heard: string) => {
     const id = `rt-${m.callId}`;
     const reply = (result: RealtimeToolResult) => send({ type: 'rt:tool_result', callId: m.callId, result });
@@ -1436,8 +1441,9 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       }
       return reply(toRealtimeResult(status, title || pending.title));
     }
-    setVoiceToasts((prev) => [...recentToasts(prev), { id, heard, status: 'thinking', title: tr('Working on it…'), createdAt: Date.now() }]);
-    setVoiceLog((prev) => [...prev.slice(-11), { id, heard, status: 'thinking', title: tr('Working on it…'), at: Date.now() }]);
+    // «Άκυρο» while it was being prepared: nothing reaches the board.
+    if (voiceToastsRef.current.some((t) => t.id === id && t.cancelled)) return reply({ status: 'cancelled', summary: 'The teacher stopped it. Nothing was changed.' });
+    showWorking(id, heard);
     const result: VoiceCommandResult = { id, heard, action: first, steps: m.steps, source: 'ai', latencyMs: 0, providerUsed: 'gemini-live' };
     await new Promise((r) => window.setTimeout(r, 0)); // let the card render before the step runs
     if (slideIsComing()) await slideLanded();
@@ -1462,6 +1468,12 @@ export const TeacherView: React.FC<TeacherViewProps> = ({
       void runRealtimeToolCall(m, heard);
     },
     // Lumina dropped a call (the teacher changed their mind): stop it if it is still running.
+    onWorking: (callId, command, over) => {
+      const id = `rt-${callId}`;
+      if (!over) return showWorking(id, command);
+      setVoiceToasts((prev) => prev.filter((t) => t.id !== id));
+      setVoiceLog((prev) => prev.filter((t) => t.id !== id));
+    },
     onToolCancel: (ids) =>
       ids.forEach((callId) => {
         const id = realtimeCardsRef.current.get(callId);

@@ -18,7 +18,7 @@ run(async () => {
     voice = ws;
     ws.on('message', (d) => { const m = JSON.parse(String(d)); got.push(m); if (m.setup) ws.send(JSON.stringify({ setupComplete: {} })); });
   });
-  const server = await startServer(4159, { GEMINI_LIVE_URL: 'ws://localhost:4479', GEMINI_LIVE_KEY: 'test-key' });
+  const server = await startServer(4159, { GEMINI_LIVE_URL: 'ws://localhost:4479', GEMINI_LIVE_KEY: 'test-key', ANTHROPIC_API_KEY: 'test-key', NODE_OPTIONS: `--import ${path.join(__dirname, 'fake-ai.mjs')}` });
   const { room, teacherToken } = await (await fetch(`${server.url}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Μάθημα', subject: 'Πληροφορική', background: 'white', language: 'el' }) })).json();
   const slide = () => new Promise((resolve, reject) => {
     const ws = new WebSocket(`${server.url.replace(/^http/, 'ws')}/ws?room=${room.code}`);
@@ -48,7 +48,7 @@ run(async () => {
   let n = 0;
   /** What was heard, and the tools the model picks for it. Returns what each was told. */
   const say = async (heard, ...tools) => {
-    voice.send(JSON.stringify({ serverContent: { inputTranscription: { text: `Λούμινα, ${heard}` } } }));
+    if (heard) voice.send(JSON.stringify({ serverContent: { inputTranscription: { text: `Λούμινα, ${heard}` } } }));
     const ids = tools.map(() => `c${++n}`);
     for (const [i, [name, args]] of tools.entries()) voice.send(JSON.stringify({ toolCall: { functionCalls: [{ id: ids[i], name, args }] } }));
     const answers = await until(() => { const all = got.flatMap((m) => m.toolResponse?.functionResponses ?? []); const mine = ids.map((id) => all.find((r) => r.id === id)?.response); return mine.every(Boolean) ? mine : null; }, 12_000);
@@ -77,6 +77,9 @@ run(async () => {
   check('a stack, and 5 pushed on it', await until(async () => (await drawn('Στοίβα'))[0]?.spec.rows[0][1] === '5' && (await drawn('')).length === 1), await cells(''));
   const [out1] = await say('κάνε απόσβεση.', ['delete_element', { target: '#1' }]);
   check('popped, not deleted, and she is told it is done', await until(async () => (await drawn('Στοίβα'))[0]?.spec.rows[0][1] === '9') && out1?.status === 'done', `${await cells('')} ${JSON.stringify(out1)}`);
+  // The model hands the sentence over again in a turn of its own.
+  const [again] = await say('', ['as_said', { words: 'κάνε απώθηση' }]);
+  check('handed over again, it is not done twice', (await drawn('Στοίβα'))[0]?.spec.rows[0][1] === '9' && again?.status === 'done', `${await cells('')} ${JSON.stringify(again)}`);
   await shot('2-stack');
 
   await say('νέα διαφάνεια.', ['new_slide', {}]);
@@ -86,5 +89,16 @@ run(async () => {
   const [told] = await say('γράψε τη συριακή ένα-σύτηση.', ['as_said', { words: 'γράψε τη σειριακή αναζήτηση' }]);
   check('the sequential search of the book', await until(async () => /Αλγόριθμος Σειριακή_αναζήτηση/.test(await texts())) && told?.status === 'done', await texts());
   await shot('3-programs');
+  // A program that takes a while shows as being written, and the flowchart asked for meanwhile waits for it.
+  await say('νέα διαφάνεια.', ['new_slide', {}]);
+  await until(async () => (await slide()).count === before + 3);
+  const program = say('γράψε πρόγραμμα για τις θερμοκρασίες τριάντα πόλεων.', ['as_said', { words: 'γράψε πρόγραμμα για τις θερμοκρασίες τριάντα πόλεων' }]);
+  check('a long program shows as being written', await page.getByText('Δουλεύω…').first().waitFor({ timeout: 2300 }).then(() => true, () => false) && !/Θερμοκρασίες/.test(await texts()));
+  await shot('4-working');
+  voice.send(JSON.stringify({ serverContent: { turnComplete: true } }));
+  const [chart] = await say('κάνε το διάγραμμα ροής δίπλα.', ['as_said', { words: 'κάνε το διάγραμμα ροής δίπλα' }]);
+  await program;
+  check('the flowchart of the program that was still being written', await until(async () => /ΠΡΟΓΡΑΜΜΑ Θερμοκρασίες/.test(await texts()) && (await drawn('')).length === 1) && chart?.status === 'done', `${JSON.stringify(chart)} ${await cells('')}`);
+  await shot('5-flowchart');
   check('no page errors', !errors.length, errors.join(' | '));
 });

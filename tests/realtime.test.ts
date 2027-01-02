@@ -384,6 +384,84 @@ test('informatics: what was said decides, not the tool picked for it, and it is 
   }
 });
 
+test('informatics: handed over again in a turn of her own, a sentence is still done once; said again, it is done again', async () => {
+  const asked: string[] = [];
+  const g = await fakeGemini(), h = informaticsHost(asked);
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 400 });
+  const call = (id: string, words: string) => g.say({ toolCall: { functionCalls: [{ id, name: 'as_said', args: { words } }] } });
+  const hear = (text: string) => g.say({ serverContent: { inputTranscription: { text } } });
+  const told = async (id: string) => { await g.until((m) => JSON.stringify(m).includes(`"${id}"`)); return responses(g.got).find((r) => r.id === id)!; };
+  const run = async (id: string, words: string, status = 'done') => {
+    const from = h.sent.length;
+    call(id, words);
+    s.toolResult((await h.until('rt:tool_call', 4000, from)).callId, { status, summary: 'ok' } as never);
+    await told(id);
+  };
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    hear('Λούμινα, κύκλωσε το 12.');
+    await run('r1', 'κύκλωσε το 12');
+    g.say({ serverContent: { turnComplete: true } });
+    call('r2', 'κύκλωσε το 12');
+    assert.match((await told('r2')).response.summary, /already did everything/);
+    assert.equal((await told('r2')).scheduling, 'SILENT');
+    g.say({ serverContent: { turnComplete: true } });
+    // The teacher says it again: that is a new command, even when its words come after the call.
+    const from = h.sent.length;
+    call('r3', 'κύκλωσε το 12');
+    setTimeout(() => hear('Λούμινα, κύκλωσε το 12.'), 200);
+    s.toolResult((await h.until('rt:tool_call', 4000, from)).callId, { status: 'failed', summary: 'no' });
+    await told('r3');
+    g.say({ serverContent: { turnComplete: true } });
+    // It failed, so the same words are a new try.
+    await run('r4', 'κύκλωσε το 12');
+    assert.equal(asked.length, 3);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
+test('informatics: a long program shows as being made, what is said next waits for it, and a refusal takes the card away', async () => {
+  const order: string[] = [];
+  const g = await fakeGemini(), h = informaticsHost([], { asSaid: async (words) => {
+    if (/πρόγραμμα/.test(words)) await new Promise((r) => setTimeout(r, 1500));
+    order.push(words);
+    return /αδύνατο/.test(words) ? [{ kind: 'none', reply: 'no' } as VoiceAction] : [{ kind: 'organise' } as VoiceAction];
+  } });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 300, slowToolWaitMs: 300 });
+  const call = (id: string, words: string) => g.say({ toolCall: { functionCalls: [{ id, name: 'as_said', args: { words } }] } });
+  const hear = (text: string) => g.say({ serverContent: { inputTranscription: { text } } });
+  const told = (id: string) => g.until((m) => JSON.stringify(m).includes(`"${id}"`), 6000);
+  const working = () => h.sent.filter((m) => m.type === 'rt:working') as Array<{ command: string; over?: boolean }>;
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    hear('Λούμινα, γράψε ένα πρόγραμμα για τις θερμοκρασίες.');
+    call('w1', 'γράψε ένα πρόγραμμα για τις θερμοκρασίες');
+    await new Promise((r) => setTimeout(r, 200));
+    g.say({ serverContent: { turnComplete: true } });
+    hear('Λούμινα, κύκλωσε το 12.');
+    call('w2', 'κύκλωσε το 12');
+    await told('w2');
+    assert.deepEqual(order, ['γράψε ένα πρόγραμμα για τις θερμοκρασίες', 'κύκλωσε το 12']);
+    assert.deepEqual(working().map((m) => [m.command, Boolean(m.over)]), [['γράψε ένα πρόγραμμα για τις θερμοκρασίες', false]]);
+    g.say({ serverContent: { turnComplete: true } });
+    hear('Λούμινα, γράψε ένα αδύνατο πρόγραμμα.');
+    call('w3', 'γράψε ένα αδύνατο πρόγραμμα');
+    await told('w3');
+    assert.equal(working().at(-1)?.over, true);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('an answer in words is said and changes nothing on the board', async () => {
   const g = await fakeGemini(), h = informaticsHost([], { asSaid: async () => [{ kind: 'answer', reply: 'Υποχείλιση: η στοίβα είναι άδεια.' } as VoiceAction] });
   const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000 });
