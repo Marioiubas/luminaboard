@@ -105,7 +105,7 @@ globalThis.fetch = async (url, init) => {
   // New words for the one text of the slide, in one long line, and a letter with an arrow over it.
   if (/Teacher said: "Lumina, γράψε το πιο απλά"/.test(asked)) raw = { steps: [{ kind: 'edit_element', target: /(#\d+) [^\n]*Η ορμή/.exec(asked)?.[1] ?? '', text: 'Η ορμή ενός σώματος είναι το γινόμενο της μάζας του επί την ταχύτητά του. Μετριέται σε kg·m/s και έχει την κατεύθυνση της ταχύτητας υ\u20D7 του σώματος.' }] };
   // Words to go beside a program, and no place given for them.
-  if (/Teacher said: "Lumina, γράψε δίπλα πότε τη χρησιμοποιούμε/.test(asked)) raw = { steps: [{ kind: 'write_on_board', text: 'Χρησιμοποιούμε τη δυαδική αναζήτηση σε ταξινομημένο πίνακα, όταν θέλουμε να βρούμε γρήγορα αν υπάρχει ένα στοιχείο και σε ποια θέση. Σε κάθε βήμα ελέγχουμε το μεσαίο στοιχείο και μειώνουμε στο μισό το τμήμα που ψάχνουμε.' }] };
+  if (/Teacher said: "Lumina, γράψε δίπλα πότε τη χρησιμοποιούμε/.test(asked)) raw = { steps: [{ kind: 'write_on_board', position: 'right', text: 'Χρησιμοποιούμε τη δυαδική αναζήτηση σε ταξινομημένο πίνακα, όταν θέλουμε να βρούμε γρήγορα αν υπάρχει ένα στοιχείο και σε ποια θέση. Σε κάθε βήμα ελέγχουμε το μεσαίο στοιχείο και μειώνουμε στο μισό το τμήμα που ψάχνουμε.' }] };
   // The handwriting takes a moment to read; the answer needs it.
   if (/Read the handwriting on this slide/.test(asked)) {
     await new Promise((r) => setTimeout(r, 900));

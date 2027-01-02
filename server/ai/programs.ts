@@ -348,7 +348,7 @@ function pileMoves(t: string, room: RoomState, pointed: Pointed): VoiceAction | 
   const queue = into?.[2] || put?.[2] === 'ουρα' || out?.[2] || out?.[3] === 'ουρα' || /ουρα$/.test(t), title = queue ? 'Ουρά' : 'Στοίβα';
   const all = (room.pages.find((p) => p.id === room.currentPageId)?.elements ?? []).filter((el): el is DiagramElement => el.kind === 'diagram' && el.spec.type === 'table' && el.spec.title === title);
   const here = all.find((el) => el.id === pointed.touchedId) ?? all[all.length - 1];
-  if (!here || here.spec.type !== 'table') return put || /(?:στην?|απο την?) (?:στοιβα|ουρα)$/.test(t) ? noPile(title, room) : undefined;
+  if (!here || here.spec.type !== 'table') return put || into?.[1] || out?.[1] || /(?:στην?|απο την?) (?:στοιβα|ουρα)$/.test(t) ? noPile(title, room) : undefined;
   const cells = (queue ? here.spec.rows[0] ?? [] : here.spec.rows.map((r) => r[1] ?? '').reverse()).filter((v) => v && v !== NOTHING);
   const value = (into?.[3] ?? put?.[1])?.toLocaleUpperCase('el');
   if (value && cells.length >= 8) return { kind: 'answer', reply: queue ? 'Υπερχείλιση: η ουρά είναι γεμάτη.' : 'Υπερχείλιση: η στοίβα είναι γεμάτη.' };

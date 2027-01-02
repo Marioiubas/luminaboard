@@ -96,7 +96,10 @@ function halfHeard(heard: string): boolean {
   const values = valuesIn(heard);
   if (!values || !values.others.length || values.others.length > 3 || values.others.length === values.all.length) return false;
   const said = values.all.join(' ');
-  return !NOT_VALUES.test(said) && !values.others.includes(values.all[values.all.length - 1]) && !values.others.some((w) => VERB.test(`${w} `) || /(?:σε|ξε|ψε)$/.test(w));
+  const other = (w: string) => values.others.includes(w), [first] = values.all, last = values.all[values.all.length - 1];
+  // «Άουτα δέλτα θάμα»: a value among words that are none. «5 άντρες και 3 γυναίκες» is heard well.
+  const among = !/^-?\d/.test(first) && values.all.slice(1, -1).some((w) => !other(w) && !/^[ηο]$/.test(w));
+  return !NOT_VALUES.test(said) && (!other(last) || among) && !values.others.some((w) => VERB.test(`${w} `) || /(?:σε|ξε|ψε)$/.test(w));
 }
 
 /** «Ουρά με άδεια δίτα»: not one of its values could be made out. */
