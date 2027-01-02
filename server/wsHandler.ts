@@ -8,7 +8,7 @@ import { actOnPlan, cleanPlan, draftPlan } from './lessonPlan';
 import { lessonById, lessonQuiz, openLesson, quizIdOf } from './lessons';
 import http from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import { ClientWSMessage, NETWORK_FULL, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole } from '../shared/types';
+import { ClientWSMessage, NETWORK_FULL, OpRefusal, QuizArtifact, VoiceCommandContext, RoomState, ServerWSMessage, SketchState, UserRole, VoiceAction } from '../shared/types';
 import { sanitizeSketchElements } from '../shared/sketch';
 import { normalizeLessonLanguage, type LessonLanguage } from '../shared/types';
 import { translateFields } from './i18n';
@@ -43,7 +43,7 @@ import { RealtimeSession, SLOW_TOOL_KINDS, readToolResult } from './ai/liveSessi
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
-import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, notAskedFor, ownProgram, valuesLost } from './ai/spokenWords';
+import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, notAskedFor, notIntoTheProgram, ownProgram, valuesLost } from './ai/spokenWords';
 import { isInformatics } from '../shared/informatics';
 import { withoutName } from '../shared/wakePhrase';
 import { learningFor, runVoiceLookups } from './ai/voiceLookups';
@@ -326,6 +326,22 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
     const pointedAt = () => ({ selectedIds: realtimeSelection.get(target), touchedId: realtimeTouched.get(target), lab: realtimeLab.get(target) });
     // The screen the session talks to; it changes when a reconnected screen takes the session back.
     let target = ws;
+    // What the teacher asked for, done by the app from the words themselves.
+    const asSaid = async (words: string, heard: string, signal?: AbortSignal): Promise<VoiceAction[]> => {
+      const room = roomManager.getRoom(roomCode);
+      if (!room) return [];
+      const page = room.pages.find((p) => p.id === room.currentPageId);
+      const text = isInformatics(room) ? askedIn(room.language === 'en' ? words : asWrittenDown(words, heard, room), room) : words;
+      const unclear = isInformatics(room) && room.language !== 'en' && heard ? valuesLost(text, heard) : null;
+      if (unclear) return [{ kind: 'none', reply: unclear }];
+      const own = ownProgram(words, heard, room);
+      if (own) return [own];
+      const run = async () => (await interpretVoiceCommand({
+        text, alsoHeard: heard && heard !== words ? [withoutName(heard)] : undefined, room, ...pointedAt(), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), files: filesOf(roomCode),
+        handwriting: page ? () => handwritingFor(roomCode, page.id, inkKey(page.elements), writingWait(text, page.elements, false)) : undefined,
+      })).steps;
+      return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
+    };
     const session = new RealtimeSession(
       {
         send: (m) => send(target, m),
@@ -360,25 +376,13 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const action = room ? heardAction(exactlySaid(words, room, pointedAt()) ?? words, [], room, pointedAt()).action : null;
           return Boolean(action && (!SLOW_TOOL_KINDS.has(action.kind) || (room && isNodes(action, room))));
         },
-        asSaid: async (words, heard, signal) => {
-          const room = roomManager.getRoom(roomCode);
-          if (!room) return [];
-          const page = room.pages.find((p) => p.id === room.currentPageId);
-          const text = isInformatics(room) ? askedIn(room.language === 'en' ? words : asWrittenDown(words, heard, room), room) : words;
-          const unclear = isInformatics(room) && room.language !== 'en' && heard ? valuesLost(text, heard) : null;
-          if (unclear) return [{ kind: 'none', reply: unclear }];
-          const own = ownProgram(words, heard, room);
-          if (own) return [own];
-          const run = async () => (await interpretVoiceCommand({
-            text, alsoHeard: heard && heard !== words ? [withoutName(heard)] : undefined, room, ...pointedAt(), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), files: filesOf(roomCode),
-            handwriting: page ? () => handwritingFor(roomCode, page.id, inkKey(page.elements), writingWait(text, page.elements, false)) : undefined,
-          })).steps;
-          return runWithAIContext(aiCtx(), () => (signal ? withAbortSignal(signal, run) : run()));
-        },
+        asSaid,
         finishStep: async (picked, signal, heard = '') => {
           const room = roomManager.getRoom(roomCode);
           if (!room) return [];
           const step = inTheLanguageTaught(picked, heard, room);
+          const beside = notIntoTheProgram(step, heard, room);
+          if (beside) return asSaid(beside, heard, signal);
           // A drawing of her own for a stack whose values could not be made out, or a tool nothing in the sentence speaks of.
           const pile = isInformatics(room) && room.language !== 'en' && /^(?:organise|draw_diagram|visualise|open_lab)$/.test(step.kind) && !step.elementId ? /στοίβα|ουρά/i.exec(heard)?.[0] : undefined;
           const unclear = notAskedFor(step.kind, heard, room) ?? (pile ? valuesLost(`σχεδίασε μια ${pile}`, heard) : null);

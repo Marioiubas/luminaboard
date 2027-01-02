@@ -253,6 +253,8 @@ interface CallRecord {
   name: string;
   lane: ExecutionLane;
   abort: AbortController;
+  /** The model's turn it was made in. */
+  turn: number;
 }
 
 /** Control marks and headings of the model's own reasoning. */
@@ -322,6 +324,9 @@ export class RealtimeSession {
   private making = new Map<string, { sentence: number; done: Promise<unknown> }>();
   /** The sentence as it was written down, the last sentence a call was made for, and what the app did without one. */
   private lastWords = '';
+  /** The model's turns so far, and the words of the last few: a turn often ends right after its call, before the call is looked at. */
+  private turn = 0;
+  private turnWords: Array<{ turn: number; words: string; at: number }> = [];
   private callFor = -1;
   private undoneTimer: NodeJS.Timeout | null = null;
   private byApp: { command: string; at: number; sentence: number } | null = null;
@@ -458,7 +463,10 @@ export class RealtimeSession {
         this.host.send({ type: 'rt:interrupted' });
       }
       if (content.turnComplete) {
-        this.said.turnDone(this.gate.saidNow()?.words ?? '');
+        const over = this.gate.saidNow();
+        this.said.turnDone(over?.words ?? '');
+        if (over) this.turnWords = [...this.turnWords.slice(-4), { turn: this.turn, words: over.words, at: Date.now() - over.quietFor }];
+        this.turn++;
         this.gate.turnDone();
         this.askedThisTurn.clear();
         this.host.send({ type: 'rt:turn_done' });
@@ -516,7 +524,7 @@ export class RealtimeSession {
     const words = fc.args?.words;
     // What the app does at once keeps its place in the queue; what needs an AI call lands on its own.
     const lane = fc.name === 'as_said' ? (typeof words === 'string' && this.host.quick?.(words) ? 'interactive' : 'background') : laneFor(fc.name);
-    const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController() };
+    const record: CallRecord = { providerId: fc.id, callId: `rt${++this.seq}`, name: fc.name, lane, abort: new AbortController(), turn: this.turn };
     this.counts.toolCalls++;
     if (this.heardAt) this.trace.add('speech_to_tool_call', Date.now() - this.heardAt);
     this.calls.set(fc.id, record);
@@ -619,16 +627,16 @@ export class RealtimeSession {
     this.gate.acted();
     const words = fc.name === 'as_said' && typeof fc.args?.words === 'string' ? fc.args.words.trim().slice(0, 600) : '';
     // What the teacher says can be written down seconds after the call it led to.
-    const since = { sentence: this.gate.saidNow() ? this.sentence : this.sentence + 1, until: Date.now() + LATE_EXACT_MS };
+    const since = { sentence: this.saidIn(record.turn) ? this.sentence : this.sentence + 1, until: Date.now() + LATE_EXACT_MS };
     if (wordsDecide(fc.name)) await this.earlierMade();
-    const exact = wordsDecide(fc.name) ? await this.exactWords(words) : undefined;
+    const exact = wordsDecide(fc.name) ? await this.exactWords(words, record.turn) : undefined;
     if (!this.isOpen || this.cancelled.has(fc.id)) return;
-    if (wordsDecide(fc.name) && (await this.repeats(exact, words))) {
+    if (wordsDecide(fc.name) && (await this.repeats(exact, words, record.turn))) {
       this.respond(fc, ALREADY_DONE, true);
       return;
     }
     if (!this.isOpen || this.cancelled.has(fc.id)) return;
-    const heard = this.gate.saidNow()?.words ?? '';
+    const heard = this.saidIn(record.turn)?.words ?? '';
     const command = this.host.asSaid ? exact?.command ?? words : '';
     if (command) this.saidBy.set(fc.id, this.said.begin(command, exact?.own === false));
     const step = command ? null : sanitizeVoiceStep({ kind: fc.name, ...(fc.args || {}) });
@@ -650,7 +658,7 @@ export class RealtimeSession {
       record.abort.signal.addEventListener('abort', stop, { once: true });
       let ready = false;
       const made = (step ? this.host.finishStep(step, own.signal, heard) : this.host.asSaid!(command, heard, own.signal)).finally(() => (ready = true));
-      const late = wordsDecide(fc.name) && !exact && this.host.asSaid ? await Promise.race([made.then(() => undefined, () => undefined), this.lateExact(since, () => ready)]) : undefined;
+      const late = wordsDecide(fc.name) && !exact && this.host.asSaid ? await Promise.race([made.then(() => undefined, () => undefined), this.lateExact(since, () => ready, record.turn)]) : undefined;
       if (late) {
         // The app knows exactly what this sentence does: that, and not what was being made up for it.
         made.catch(() => undefined);
@@ -664,7 +672,7 @@ export class RealtimeSession {
           return;
         }
         this.saidBy.set(fc.id, this.said.begin(late, true));
-        steps = await this.host.asSaid!(late, this.gate.saidNow()?.words ?? '', record.abort.signal);
+        steps = await this.host.asSaid!(late, this.saidIn(record.turn)?.words ?? '', record.abort.signal);
       } else steps = await made;
       record.abort.signal.removeEventListener('abort', stop);
     } catch (err) {
@@ -727,45 +735,51 @@ export class RealtimeSession {
     clearTimeout(timer);
   }
 
+  /** What was said in the turn a call was made in, also once that turn is over; else what is being said now. */
+  private saidIn(turn: number): { words: string; quietFor: number } | null {
+    const over = this.turnWords.find((t) => t.turn === turn);
+    return over ? { words: over.words, quietFor: Date.now() - over.at } : this.gate.saidNow();
+  }
+
   /** Is this call what the teacher's last words have already led to? */
-  private async repeats(exact: { command: string; own: boolean } | undefined, words: string): Promise<boolean> {
+  private async repeats(exact: { command: string; own: boolean } | undefined, words: string, turn: number): Promise<boolean> {
     // Nothing new was heard yet: new words may be a moment behind the call.
-    for (let waited = 0; this.said.any && !this.gate.saidNow() && waited < LATE_WORDS_MS; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    for (let waited = 0; this.said.any && !this.saidIn(turn) && waited < LATE_WORDS_MS; waited += 50) await new Promise((r) => setTimeout(r, 50));
     if (exact && this.saidAgain(exact.command)) return true;
     if (exact?.own) return this.said.has(exact.command);
     // What was heard is one command as a whole, and her own reading of it has been carried out: that was it.
     if (exact) return this.said.any;
-    return (words !== '' && this.said.has(words)) || this.said.whole(this.gate.saidNow()?.words ?? '');
+    return (words !== '' && this.said.has(words)) || this.said.whole(this.saidIn(turn)?.words ?? '');
   }
 
   /** What the teacher's words do exactly, once they are all written down; else the words the model passed on. */
-  private async exactWords(words: string): Promise<{ command: string; own: boolean } | undefined> {
+  private async exactWords(words: string, turn: number): Promise<{ command: string; own: boolean } | undefined> {
     const exactly = this.host.informatics?.() && this.host.exactly;
     if (!exactly) return undefined;
-    const known = words ? exactly(words, this.gate.saidNow()?.words) : null;
+    const known = words ? exactly(words, this.saidIn(turn)?.words) : null;
     if (known) return { command: known, own: true };
     // The teacher may already be saying the next thing: that is not what this call is about.
-    const mine = this.gate.saidNow() ? this.sentence : null;
+    const mine = this.saidIn(turn) ? this.sentence : null;
     // A whole program is never what the teacher said: then their own words are worth a longer wait.
     const most = words.includes('\n') ? OWN_WORDS_MS : LATE_WORDS_MS;
     for (let waited = 0; waited < most; waited += 50) {
-      const said = this.gate.saidNow();
+      const said = this.saidIn(turn);
       if (said && said.quietFor >= WORDS_COMPLETE_MS) break;
       await new Promise((r) => setTimeout(r, 50));
     }
     if (mine !== null && mine !== this.sentence) return undefined;
-    const said = this.gate.saidNow();
+    const said = this.saidIn(turn);
     const command = said ? exactly(said.words) : null;
     return command ? { command, own: false } : undefined;
   }
 
   /** The words of this call's own sentence, written down only while it was being prepared, when they say exactly what to do. */
-  private async lateExact(since: { sentence: number; until: number }, over: () => boolean): Promise<string | undefined> {
+  private async lateExact(since: { sentence: number; until: number }, over: () => boolean, turn: number): Promise<string | undefined> {
     const exactly = this.host.informatics?.() && this.host.exactly;
     if (!exactly) return undefined;
     for (let seen = ''; !over() && this.isOpen && Date.now() < since.until; await new Promise((r) => setTimeout(r, 50))) {
       if (this.sentence > since.sentence) return undefined;
-      const said = this.sentence === since.sentence ? this.gate.saidNow() : null;
+      const said = this.sentence === since.sentence ? this.saidIn(turn) : null;
       if (!said || said.quietFor < WORDS_COMPLETE_MS || said.words === seen) continue;
       seen = said.words;
       const command = exactly(seen);

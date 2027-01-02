@@ -1,3 +1,4 @@
+import { nextToProgram } from './besideProgram';
 import { findCommonFormula } from '../../shared/commonFormulas';
 import { isInformatics, repairInformatics, heldBySlide } from '../../shared/informatics';
 import type { VoiceCommandContext } from '../../shared/types';
@@ -1445,7 +1446,7 @@ export async function interpretVoiceCommand(req: VoiceCommandRequest): Promise<V
   }
   const plan = sanitizeVoicePlan(ai.raw);
   // A step whose item or student can't be found stays in as `none`, so the teacher hears why.
-  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(choiceNotSetup(plan.steps, req.text, req.lab), req.text, req.lab) : plan.steps, req, ctx);
+  const steps = nextToProgram(await finishVoiceSteps(req.lab ? withPlainSettings(choiceNotSetup(plan.steps, req.text, req.lab), req.text, req.lab) : plan.steps, req, ctx), req.text, req.room);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, looked: ai.looked.length ? ai.looked : undefined };
 }
 
@@ -1614,7 +1615,7 @@ async function interpretOverheard(req: VoiceCommandRequest): Promise<VoicePlanRe
   }
   if (addressee.for !== 'lumina') return { steps: [{ kind: 'none' }], source: 'ai', providerUsed: ai.providerUsed, addressee, offer };
   const plan = sanitizeVoicePlan(ai.raw);
-  const steps = await finishVoiceSteps(req.lab ? withPlainSettings(choiceNotSetup(plan.steps, req.text, req.lab), req.text, req.lab) : plan.steps, req, ctx);
+  const steps = nextToProgram(await finishVoiceSteps(req.lab ? withPlainSettings(choiceNotSetup(plan.steps, req.text, req.lab), req.text, req.lab) : plan.steps, req, ctx), req.text, req.room);
   return { steps, say: plan.say, source: 'ai', providerUsed: ai.providerUsed, addressee, looked: ai.looked.length ? ai.looked : undefined };
 }
 

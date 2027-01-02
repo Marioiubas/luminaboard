@@ -132,5 +132,14 @@ run(async () => {
   const [below] = await say('γράψε από κάτω και πώς βγαίνουν όλα αυτά στην οθόνη.', ['as_said', { words: 'Για i από 1 μέχρι Ν\n   Γράψε Α[i]\nΤέλος_επανάληψης' }]);
   check('her own program goes below the one there, not over it', await until(async () => { const t = (await slide()).elements.filter((e) => e.kind === 'text'); return t.length === 2 && /Διάβασε/.test(t[0].text) && /Γράψε/.test(t[1].text) && t[1].y > t[0].y; }), `${JSON.stringify(below)} ${await texts()}`);
   await shot('own-program');
+  // Misheard, and she would write it into the algorithm.
+  await say('νέα διαφάνεια.', ['new_slide', {}]);
+  await until(async () => (await slide()).count === before + 7);
+  await say('γράψε τον αλγόριθμο της δυαδικής αναζήτησης.', ['as_said', { words: 'γράψε τον αλγόριθμο της δυαδικής αναζήτησης' }]);
+  await until(async () => /Δυαδική_αναζήτηση/.test(await texts()));
+  await sleep(2600);
+  const [beside] = await say('διάβασε δίπλα από ό,τι τη χρησιμοποιούμε.', ['edit_element', { target: '#1', text: 'Αλγόριθμος Δυαδική_αναζήτηση // σε ταξινομημένο πίνακα //' }]);
+  check('when it is used goes beside the algorithm, on the same slide', await until(async () => { const t = (await slide()).elements.filter((e) => e.kind === 'text'); return t.length === 2 && /Όσο/.test(t[0].text) && /Χρησιμοποιούμε/.test(t[1].text) && t[1].x > t[0].x + 300; }), `${JSON.stringify(beside)} ${await texts()}`);
+  await shot('beside-program');
   check('no page errors', !errors.length, errors.join(' | '));
 });

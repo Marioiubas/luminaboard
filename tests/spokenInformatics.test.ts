@@ -4,7 +4,8 @@ import { isInformatics, repairInformatics } from '../shared/informatics';
 import { speechVocabulary } from '../shared/speechHints';
 import type { DiagramElement, RoomState, VoiceAction } from '../shared/types';
 import { coversHeard, DoneSaid, sameCommand } from '../server/ai/doneSaid';
-import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, leftForTheApp, notAskedFor, ownProgram, valuesLost } from '../server/ai/spokenWords';
+import { askedIn, asWrittenDown, exactlySaid, inTheLanguageTaught, leftForTheApp, notAskedFor, notIntoTheProgram, ownProgram, valuesLost } from '../server/ai/spokenWords';
+import { nextToProgram } from '../server/ai/besideProgram';
 import { heardAction } from '../server/ai/voiceCommandEngine';
 import { stressRoom } from './benchmarks/stressIntents';
 
@@ -254,4 +255,33 @@ test('a program of her own in place of the words is written below, over nothing'
   assert.deepEqual(ownProgram(code, 'Λούμινα, γράψε από κάτω πώς τον εμφανίζουμε.', room), { kind: 'write_on_board', text: code, code: 'glossa', near: 'p1', side: 'under' });
   assert.equal(ownProgram(code, 'Λούμινα, άλλαξε το πρόγραμμα να εμφανίζει τον πίνακα', room), null);
   assert.equal(ownProgram('γράψε από κάτω πώς τον εμφανίζουμε', '', room), null);
+});
+
+test('a value she left out is put back, and letters nobody could make out are asked for', () => {
+  const { room } = lesson();
+  assert.equal(asWrittenDown('σχεδίασε μια στοίβα με 3, 9', 'Λούμινα σχεδίασε μια στοίβα με τρία τα εννέα', room), 'σχεδίασε μια στοίβα με τρία επτά εννέα');
+  assert.equal(asWrittenDown('σχεδίασε μια στοίβα με 3, 8', 'Λούμινα σχεδίασε μια στοίβα με 3, 7, 9', room), 'σχεδίασε μια στοίβα με 3, 8');
+  assert.match(valuesLost('σχεδίασε μια ουρά με 2, Α', 'Λούμινα, σχεδίασε μια ουρά με άδεια δίτα.') ?? '', /Πείτε τις ξανά/);
+  assert.equal(valuesLost('σχεδίασε μια ουρά με Α, Β, Γ', 'Λούμινα, σχεδίασε μια ουρά με άδεια δίτα.'), null);
+});
+
+test('«στήσε έναν πίνακα 3 επί 4» draws the array', () => {
+  assert.equal((lesson().say('Λούμινα, στήσε έναν δισδιάστατο πίνακα 3 επί 4.')?.diagram?.spec as { title?: string } | undefined)?.title, 'Πίνακας Α[3, 4]');
+  assert.equal(repairInformatics('διάβασε δίπλα από ό,τι τη χρησιμοποιούμε'), 'γράψε δίπλα πότε τη χρησιμοποιούμε');
+  for (const same of ['διάβασε το πρόγραμμα', 'στήσε το πείραμα', 'πάρε από ό,τι χρησιμοποιούμε']) assert.equal(repairInformatics(same), same);
+});
+
+test('«γράψε δίπλα πότε …» is a text beside the program, never written into it', () => {
+  const { room } = lesson(), heard = 'Λούμινα, διάβασε δίπλα από ό,τι τη χρησιμοποιούμε.', edit: VoiceAction = { kind: 'edit_element', target: '#1', text: 'Αλγόριθμος Α // για ταξινομημένο πίνακα //' };
+  const text: VoiceAction = { kind: 'write_on_board', text: 'Όταν ο πίνακας είναι ταξινομημένος.' };
+  assert.equal(notIntoTheProgram(edit, heard, room), null);
+  assert.deepEqual(nextToProgram([text], 'γράψε δίπλα πότε τη χρησιμοποιούμε', room), [text]);
+  const page = room.pages.find((p) => p.id === room.currentPageId)!;
+  page.elements = [{ id: 'p1', kind: 'text', x: 60, y: 84, text: 'Αλγόριθμος Α\nΤέλος Α', fontSize: 30, color: '#000', code: 'glossa' } as never];
+  assert.equal(notIntoTheProgram(edit, heard, room), 'γράψε δίπλα πότε τη χρησιμοποιούμε');
+  for (const other of ['Λούμινα, άλλαξε το πρώτο σε αρχή', 'Λούμινα, γράψε δίπλα στη γραμμή ένα σχόλιο', 'Λούμινα, πρόσθεσε μια μεταβλητή']) assert.equal(notIntoTheProgram(edit, other, room), null, other);
+  assert.deepEqual(nextToProgram([text], 'γράψε δίπλα πότε τη χρησιμοποιούμε', room), [{ ...text, near: 'p1', side: 'beside' }]);
+  assert.deepEqual(nextToProgram([text], 'γράψε από κάτω πότε τη χρησιμοποιούμε', room), [{ ...text, near: 'p1', side: 'under' }]);
+  for (const own of [{ ...text, near: 'x' }, { ...text, position: 'top' } as VoiceAction]) assert.deepEqual(nextToProgram([own], 'γράψε δίπλα πότε τη χρησιμοποιούμε', room), [own]);
+  assert.deepEqual(nextToProgram([text], 'γράψε δίπλα στη στοίβα τι είναι', room), [text]);
 });

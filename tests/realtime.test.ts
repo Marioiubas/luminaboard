@@ -384,6 +384,33 @@ test('informatics: what was said decides, not the tool picked for it, and it is 
   }
 });
 
+test('informatics: a turn that ends right after its call takes none of its words away', async () => {
+  const asked: string[] = [], finished: VoiceAction[] = [];
+  const g = await fakeGemini(), h = informaticsHost(asked, { finishStep: async (step) => { finished.push(step); return [step]; } });
+  const s = new RealtimeSession(h.host, { apiKey: 'k', url: g.url, contextEveryMs: 60_000, toolWaitMs: 400 });
+  const quick = async (id: string, name: string, args: object, heard: string) => {
+    const from = h.sent.length;
+    g.say({ serverContent: { inputTranscription: { text: heard } } });
+    g.say({ toolCall: { functionCalls: [{ id, name, args }] } });
+    g.say({ serverContent: { turnComplete: true } });
+    s.toolResult((await h.until('rt:tool_call', 4000, from)).callId, { status: 'done', summary: 'ok' });
+    await g.until((m) => JSON.stringify(m).includes(`"${id}"`));
+  };
+  try {
+    s.start();
+    await g.until((m) => Boolean(m.setup));
+    g.say({ setupComplete: {} });
+    await h.until('rt:status');
+    await quick('e1', 'solve_steps', { problem: 'x' }, 'Λούμινα, κάνε απόσβεση.');
+    await quick('e2', 'as_said', { words: 'βάλε κύκλο στο δώδεκα' }, 'Λούμινα, κύκλωσε το 12.');
+    assert.deepEqual(asked, ['κάνε απώθηση', 'κύκλωσε το 12']);
+    assert.equal(finished.length, 0);
+  } finally {
+    s.stop();
+    await g.close();
+  }
+});
+
 test('informatics: handed over again in a turn of her own, a sentence is still done once; said again, it is done again', async () => {
   const asked: string[] = [];
   const g = await fakeGemini(), h = informaticsHost(asked);
