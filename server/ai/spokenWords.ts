@@ -3,8 +3,10 @@ import type { LabVoice } from '../../shared/lab/voice';
 import type { RoomState, VoiceAction } from '../../shared/types';
 import { splitWakePhrase } from '../../shared/wakePhrase';
 import { changedNodes, nodesFrom } from './exactNodes';
+import { VERB } from './exactWords';
 import { programRule } from './programs';
 import { instantAction } from './voiceCommandEngine';
+import { foldGreek } from './voiceRulesEl';
 
 /**
  * In the live conversation the voice model hears the sound and picks a tool. In a lesson of
@@ -45,6 +47,29 @@ export function exactlySaid(heard: string, room: RoomState, pointed: { touchedId
   // «Φτιάξε μια συνδεδεμένη λίστα με τα στοιχεία 10, 20, 30», «διάγραψε το 10 από τη λίστα»: drawn exactly too.
   const drawn = instantAction(words, room, pointed).action;
   return drawn && isNodes(drawn, room) ? words : null;
+}
+
+/**
+ * A command heard well that she left undone («δεν ακούστηκε καθαρά»): the app can carry it out by itself. Only one said
+ * with her name, that tells her to do something and changes the board: a question she answers in her own words.
+ */
+export function leftForTheApp(heard: string, room: RoomState, pointed: Parameters<typeof exactlySaid>[2] = {}): string | null {
+  if (!splitWakePhrase(heard.trim())?.command) return null;
+  const words = exactlySaid(heard, room, pointed);
+  const told = words && foldGreek(words).trim();
+  if (!told || !(VERB.test(`${told} `) || /^(?:γραψε|κυκλωσε|χρωματισε|ταξινομησε|βγαλε|βαλε|προσθεσε|διαγραψε|σβησε|αφαιρεσε|αδειασε|υπολογισε|λυσε|δωσε|εξηγησε|συγκρινε|ψαξε|βρεσ|αλλαξε)(?= )/.test(told))) return null;
+  const { action } = instantAction(words, room, pointed);
+  return action && action.kind !== 'none' && action.kind !== 'answer' ? words : null;
+}
+
+/** «Σχεδίασε μια στοίβα με 3 τα νέα»: values were said, and could not be made out. Then she asks, and draws no example with numbers of its own. */
+export function valuesLost(words: string, heard: string): string | null {
+  const plain = (s: string) => foldGreek(s).replace(/[\s.,;!·]+/g, ' ').trim();
+  const drawn = /(?:^| )(στοιβα|ουρα)(?: (?:με|απο) \d+ (?:στοιχεια|θεσεισ|αριθμουσ|τιμεσ))?$/.exec(plain(words));
+  if (!drawn) return null;
+  const values = new RegExp(`(?:^| )${drawn[1]} με (?:τα |τισ |τουσ )?(?:στοιχεια |τιμεσ |αριθμουσ )?(.+)$`).exec(plain(heard))?.[1];
+  if (!values || /θεσ|στοιχει|αριθμο|τιμ[εη]|τυχαι|παραδειγμ|βελ|ωθησ|εισαγωγ|εξαγωγ|πινακ|λιστα|χρωμ/.test(values)) return null;
+  return 'Δεν άκουσα καθαρά τις τιμές. Πείτε τις ξανά, μία μία.';
 }
 
 /** Python only when it was said: in this lesson «πρόγραμμα» is an algorithm or ΓΛΩΣΣΑ. */

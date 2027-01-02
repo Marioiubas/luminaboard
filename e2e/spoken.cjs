@@ -100,5 +100,16 @@ run(async () => {
   await program;
   check('the flowchart of the program that was still being written', await until(async () => /ΠΡΟΓΡΑΜΜΑ Θερμοκρασίες/.test(await texts()) && (await drawn('')).length === 1) && chart?.status === 'done', `${JSON.stringify(chart)} ${await cells('')}`);
   await shot('5-flowchart');
+  // Heard well, and she only says that she did not hear: the app does it. Values that were lost are asked for.
+  await say('νέα διαφάνεια.', ['new_slide', {}]);
+  await until(async () => (await slide()).count === before + 4);
+  await sleep(2600);
+  const [lost] = await say('σχεδίασε μια στοίβα με 3 τα νέα.', ['as_said', { words: 'σχεδίασε μια στοίβα με 3 στοιχεία' }]);
+  check('a stack whose values were lost is asked for again, not made up', /Πείτε τις ξανά/.test(lost?.summary ?? '') && !(await drawn('')).length, `${JSON.stringify(lost)} ${await cells('')}`);
+  await sleep(2600);
+  await say('σχεδίασε μια στοίβα με 3, 7, 9.');
+  check('a command she left undone is carried out by the app', await until(async () => (await drawn('Στοίβα')).length === 1 && (await drawn('Στοίβα'))[0].spec.rows[0][1] === '9'), await cells(''));
+  await sleep(1500);
+  check('and only once', (await drawn('')).length === 1, await cells(''));
   check('no page errors', !errors.length, errors.join(' | '));
 });

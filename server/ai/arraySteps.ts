@@ -54,6 +54,8 @@ export function arraySteps(t: string, room: RoomState): VoiceAction | null {
   // «Δείξε τα βήματα της φυσαλίδας» with no numbers anywhere: the usual example.
   const a = list.length ? list : [5, 3, 8, 1];
   if (a.length < 2 || a.length > 8 || a.some((n) => !Number.isFinite(n))) return null;
+  // The array's own letter: Β[1], Β[2] for «Πίνακας Β».
+  const A = (drawn && !said.length && /^Πίνακας (\p{L})/u.exec((drawn.spec as TableSpec).title ?? '')?.[1]) || 'Α';
   const at = drawn && !said.length ? { near: drawn.id, side: 'beside' as const } : {}, all = a.map(shown).join(', ');
   const table = (title: string, columns: string[], rows: Array<Array<string | number>>, tint?: Tint[]): VoiceAction | null => {
     const step = organiseStep({ kind: 'organise', layout: 'table', title, columns, rows: rows.map((r) => r.join(' | ')) }, room);
@@ -63,15 +65,15 @@ export function arraySteps(t: string, room: RoomState): VoiceAction | null {
     if (/δυαδικ/.test(t)) {
       if (a.some((v, i) => i > 0 && v < a[i - 1])) return { kind: 'answer', reply: 'Η δυαδική αναζήτηση χρειάζεται ταξινομημένο πίνακα: ταξινομήστε τον πρώτα.' };
       const { rows, at: found } = binarySteps(a, key!);
-      return table(`Δυαδική αναζήτηση του ${shown(key!)} (${all})`, ['πρώτο', 'τελευταίο', 'μέσο', 'Α[μέσο]', 'Σύγκριση'], [...rows, ...(found ? [] : [['', '', '', '', 'πρώτο > τελευταίο: δεν υπάρχει']])]);
+      return table(`Δυαδική αναζήτηση του ${shown(key!)} (${all})`, ['πρώτο', 'τελευταίο', 'μέσο', `${A}[μέσο]`, 'Σύγκριση'], [...rows, ...(found ? [] : [['', '', '', '', 'πρώτο > τελευταίο: δεν υπάρχει']])]);
     }
     const i = a.indexOf(key!), seen = i < 0 ? a : a.slice(0, i + 1);
-    return table(`Σειριακή αναζήτηση του ${shown(key!)} (${all})`, ['i', 'Α[i]', `Α[i] = ${shown(key!)};`], seen.map((v, k) => [k + 1, shown(v), v === key ? 'ναι: βρέθηκε' : k === a.length - 1 ? 'όχι: δεν υπάρχει' : 'όχι']));
+    return table(`Σειριακή αναζήτηση του ${shown(key!)} (${all})`, ['i', `${A}[i]`, `${A}[i] = ${shown(key!)};`], seen.map((v, k) => [k + 1, shown(v), v === key ? 'ναι: βρέθηκε' : k === a.length - 1 ? 'όχι: δεν υπάρχει' : 'όχι']));
   }
   const down = /φθινουσα|μεγαλυτερο (?:στο|προσ το) μικροτερο/.test(t), passes = bubblePasses(a, down);
   // What is already in its place, pass by pass.
   const done: Tint[] = passes.flatMap((p, r) => p.list.flatMap((_, k) => (k < p.i - 1 || p.i === a.length ? [{ row: r + 2, col: k + 1, color: 'green' }] : [])));
-  return table(`Φυσαλίδα, ${down ? 'φθίνουσα' : 'αύξουσα'} σειρά`, ['i', ...a.map((_, k) => `Α[${k + 1}]`)], [['αρχή', ...a.map(shown)], ...passes.map((p) => [p.i, ...p.list.map(shown)])], done);
+  return table(`Φυσαλίδα, ${down ? 'φθίνουσα' : 'αύξουσα'} σειρά`, ['i', ...a.map((_, k) => `${A}[${k + 1}]`)], [['αρχή', ...a.map(shown)], ...passes.map((p) => [p.i, ...p.list.map(shown)])], done);
 }
 
 const withTint = (d: NonNullable<VoiceAction['diagram']>, tint: Tint[], room: RoomState): NonNullable<VoiceAction['diagram']> => {

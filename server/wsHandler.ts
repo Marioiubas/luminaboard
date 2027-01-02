@@ -43,7 +43,7 @@ import { RealtimeSession, SLOW_TOOL_KINDS, readToolResult } from './ai/liveSessi
 import { readLabVoice, type LabVoice } from '../shared/lab/voice';
 import { readBookTap } from './ai/bookUnit';
 import { buildVoiceContext, type VoiceBoardContext } from './ai/voiceContext';
-import { askedIn, exactlySaid, inTheLanguageTaught, isNodes } from './ai/spokenWords';
+import { askedIn, exactlySaid, inTheLanguageTaught, isNodes, leftForTheApp, valuesLost } from './ai/spokenWords';
 import { isInformatics } from '../shared/informatics';
 import { withoutName } from '../shared/wakePhrase';
 import { learningFor, runVoiceLookups } from './ai/voiceLookups';
@@ -351,6 +351,10 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           const room = roomManager.getRoom(roomCode);
           return room ? exactlySaid(heard, room, pointedAt()) : null;
         },
+        undone: (heard) => {
+          const room = roomManager.getRoom(roomCode);
+          return room ? leftForTheApp(heard, room, pointedAt()) : null;
+        },
         quick: (words) => {
           const room = roomManager.getRoom(roomCode);
           const action = room ? heardAction(exactlySaid(words, room, pointedAt()) ?? words, [], room, pointedAt()).action : null;
@@ -361,6 +365,8 @@ export function attachWebSocketServer(server: http.Server, ours: (code: string) 
           if (!room) return [];
           const page = room.pages.find((p) => p.id === room.currentPageId);
           const text = isInformatics(room) ? askedIn(words, room) : words;
+          const unclear = isInformatics(room) && room.language !== 'en' && heard ? valuesLost(text, heard) : null;
+          if (unclear) return [{ kind: 'none', reply: unclear }];
           const run = async () => (await interpretVoiceCommand({
             text, alsoHeard: heard && heard !== words ? [withoutName(heard)] : undefined, room, ...pointedAt(), quiz: latestQuiz(roomCode, room), pollChoices: roomManager.getPollChoices(roomCode), slideTimes: roomManager.getSlideTimes(roomCode), files: filesOf(roomCode),
             handwriting: page ? () => handwritingFor(roomCode, page.id, inkKey(page.elements), writingWait(text, page.elements, false)) : undefined,
